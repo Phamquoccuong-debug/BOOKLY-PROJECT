@@ -75,6 +75,15 @@ export interface GetCurrentUserResult {
   message?: string
 }
 
+// ─── Logout Response Contract ─────────────────────────────────────────────────
+
+export type LogoutStatus = 'success' | 'unauthenticated' | 'invalid_csrf' | 'server_error'
+
+export interface LogoutResult {
+  status: LogoutStatus
+  message: string
+}
+
 // ─── Auth Service Response ────────────────────────────────────────────────────
 
 export type AuthServiceStatus =

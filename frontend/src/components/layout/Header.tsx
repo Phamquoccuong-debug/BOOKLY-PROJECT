@@ -5,8 +5,10 @@ import { useAuth } from '../../context/useAuth'
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const { totalQuantity: cartItemCount } = useCart()
-  const { user, status: authStatus } = useAuth()
+  const { user, status: authStatus, logout } = useAuth()
 
   const navLinks = [
     { label: 'Khám phá', href: '#discover' },
@@ -16,6 +18,24 @@ export function Header() {
 
   const handleMobileNavClick = () => {
     setMobileMenuOpen(false)
+  }
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    setLogoutError(null)
+
+    try {
+      const res = await logout()
+      if (res.success) {
+        setMobileMenuOpen(false)
+        window.location.hash = '#/discover'
+      } else {
+        setLogoutError(res.message)
+      }
+    } finally {
+      setIsLoggingOut(false)
+    }
   }
 
   return (
@@ -133,32 +153,59 @@ export function Header() {
                 aria-hidden="true"
               />
             ) : authStatus === 'authenticated' && user ? (
-              <div className="hidden sm:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/90 border border-[#E8DFC9] shadow-2xs">
-                {/* Initial Avatar */}
-                <div
-                  className="w-7 h-7 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-xs font-bold shadow-2xs shrink-0"
-                  aria-hidden="true"
-                >
-                  {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
+              <div className="hidden sm:inline-flex items-center gap-1.5 sm:gap-2">
+                {/* User Pill */}
+                <div className="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/90 border border-[#E8DFC9] shadow-2xs">
+                  {/* Initial Avatar */}
+                  <div
+                    className="w-7 h-7 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-xs font-bold shadow-2xs shrink-0"
+                    aria-hidden="true"
+                  >
+                    {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
+                  </div>
+
+                  {/* Name */}
+                  <span className="text-xs lg:text-sm font-bold text-[#25272B] max-w-[110px] lg:max-w-[140px] truncate">
+                    {user.fullName}
+                  </span>
+
+                  {/* Role Badge */}
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
+                      user.role === 'Admin'
+                        ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
+                        : user.role === 'Staff'
+                          ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
+                          : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
+                    }`}
+                  >
+                    {user.role}
+                  </span>
                 </div>
 
-                {/* Name */}
-                <span className="text-xs lg:text-sm font-bold text-[#25272B] max-w-[120px] truncate">
-                  {user.fullName}
-                </span>
-
-                {/* Role Badge */}
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
-                    user.role === 'Admin'
-                      ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
-                      : user.role === 'Staff'
-                        ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
-                        : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
-                  }`}
+                {/* Logout Button */}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs lg:text-sm font-semibold text-[#25272B]/75 hover:text-[#C0421F] hover:bg-[#F4775B]/10 rounded-full border border-transparent hover:border-[#F4775B]/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  title="Đăng xuất khỏi tài khoản"
+                  aria-label="Đăng xuất"
                 >
-                  {user.role}
-                </span>
+                  {isLoggingOut ? (
+                    <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                      <path d="M12 2a10 10 0 0 1 10 10" />
+                    </svg>
+                  ) : (
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                  )}
+                  <span>{isLoggingOut ? 'Đang thoát...' : 'Đăng xuất'}</span>
+                </button>
               </div>
             ) : (
               <a
@@ -303,30 +350,59 @@ export function Header() {
                   aria-hidden="true"
                 />
               ) : authStatus === 'authenticated' && user ? (
-                <div className="flex items-center gap-3 p-3 bg-white/90 rounded-2xl border border-[#E8DFC9]">
-                  <div
-                    className="w-10 h-10 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-sm font-bold shadow-2xs shrink-0"
-                    aria-hidden="true"
-                  >
-                    {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-[#25272B] truncate">{user.fullName}</p>
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
-                          user.role === 'Admin'
-                            ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
-                            : user.role === 'Staff'
-                              ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
-                              : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
-                        }`}
-                      >
-                        {user.role}
-                      </span>
+                <div className="flex flex-col gap-2 p-3 bg-white/90 rounded-2xl border border-[#E8DFC9]">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-sm font-bold shadow-2xs shrink-0"
+                      aria-hidden="true"
+                    >
+                      {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
                     </div>
-                    <p className="text-xs text-[#25272B]/60 truncate">{user.email}</p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold text-[#25272B] truncate">{user.fullName}</p>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
+                            user.role === 'Admin'
+                              ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
+                              : user.role === 'Staff'
+                                ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
+                                : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
+                          }`}
+                        >
+                          {user.role}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#25272B]/60 truncate">{user.email}</p>
+                    </div>
                   </div>
+
+                  {/* Mobile Logout Button */}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="mt-1 min-h-[40px] w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-[#E8DFC9] bg-[#FFF8EF] text-[#C0421F] hover:bg-[#F4775B]/10 font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isLoggingOut ? (
+                      <span className="flex items-center gap-1.5">
+                        <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                          <path d="M12 2a10 10 0 0 1 10 10" />
+                        </svg>
+                        <span>Đang đăng xuất...</span>
+                      </span>
+                    ) : (
+                      <>
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        <span>Đăng xuất</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               ) : (
                 <a
@@ -354,6 +430,31 @@ export function Header() {
           </div>
         )}
       </div>
+
+      {/* Thông báo lỗi khi đăng xuất thất bại */}
+      {logoutError && (
+        <div
+          role="alert"
+          className="bg-[#F4775B]/15 border-t border-[#F4775B]/30 px-4 py-2.5 text-xs text-[#C0421F] font-semibold flex items-center justify-between animate-fade-in"
+        >
+          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+            <svg className="w-4 h-4 shrink-0 text-[#C0421F]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span className="flex-1">{logoutError}</span>
+            <button
+              type="button"
+              onClick={() => setLogoutError(null)}
+              className="text-[#C0421F] hover:text-[#25272B] font-bold text-sm px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+              aria-label="Đóng thông báo"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   )
 }

@@ -17,6 +17,7 @@ import type {
   LoginResponseData,
   CurrentUser,
   GetCurrentUserResult,
+  LogoutResult,
 } from '../types/auth'
 
 /**
@@ -199,6 +200,78 @@ export async function login(payload: LoginPayload): Promise<AuthResult> {
       status: 'server_error',
       message:
         'Không thể kết nối đến máy chủ backend (http://localhost:5000). Vui lòng đảm bảo backend đang hoạt động. • Unable to connect to backend server. Please verify backend is running.',
+    }
+  }
+}
+
+// ─── Logout ───────────────────────────────────────────────────────────────────
+
+/**
+ * Signs out the currently authenticated user by sending POST /api/auth/logout.
+ * Requires a valid CSRF token in the 'X-CSRF-TOKEN' header along with the
+ * HttpOnly 'BOOKLY.Antiforgery' and 'BOOKLY.Auth' cookies.
+ * The backend clears the 'BOOKLY.Auth' cookie upon success.
+ */
+export async function logout(): Promise<LogoutResult> {
+  try {
+    // 1. Fetch CSRF token for the authenticated session
+    const csrfData = await fetchCsrfToken()
+    if (!csrfData || !csrfData.csrfToken) {
+      return {
+        status: 'server_error',
+        message:
+          'Không thể thiết lập kết nối an toàn với máy chủ (lỗi CSRF). Vui lòng thử lại sau. • Unable to establish secure connection (CSRF error).',
+      }
+    }
+
+    const headerName = csrfData.headerName || 'X-CSRF-TOKEN'
+
+    // 2. Call POST /api/auth/logout
+    const res = await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        [headerName]: csrfData.csrfToken,
+      },
+    })
+
+    if (res.status === 200) {
+      const data = await res.json().catch(() => null)
+      return {
+        status: 'success',
+        message: data?.message || 'Đăng xuất thành công. • Logged out successfully.',
+      }
+    }
+
+    if (res.status === 401) {
+      return {
+        status: 'unauthenticated',
+        message: 'Phiên đăng nhập đã hết hạn hoặc không tồn tại. • Session expired or not found.',
+      }
+    }
+
+    if (res.status === 400) {
+      return {
+        status: 'invalid_csrf',
+        message: 'Mã bảo mật CSRF không hợp lệ hoặc đã hết hạn. • Invalid or expired CSRF token.',
+      }
+    }
+
+    const errorJson = await res.json().catch(() => null)
+    return {
+      status: 'server_error',
+      message:
+        errorJson?.message ||
+        `Lỗi máy chủ khi đăng xuất (${res.status}). Vui lòng thử lại sau. • Server error (${res.status}).`,
+    }
+  } catch (error) {
+    console.error('Logout network error:', error)
+    return {
+      status: 'server_error',
+      message:
+        'Không thể kết nối đến máy chủ backend (http://localhost:5000). Vui lòng kiểm tra kết nối mạng. • Unable to connect to backend server.',
     }
   }
 }
