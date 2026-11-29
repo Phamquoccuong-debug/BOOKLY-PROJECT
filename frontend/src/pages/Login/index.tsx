@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { login } from '../../services/authService'
 import { PasswordInput } from '../../components/ui/PasswordInput'
 import { AuthBookShowcase } from '../../components/auth/AuthBookShowcase'
@@ -31,9 +31,23 @@ function validate(email: string, password: string): LoginErrors {
 export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
   const [errors, setErrors] = useState<LoginErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  const [redirecting, setRedirecting] = useState(false)
   const [apiResult, setApiResult] = useState<AuthResult | null>(null)
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (redirecting) {
+      timer = setTimeout(() => {
+        window.location.hash = '#/discover'
+      }, 1200)
+    }
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [redirecting])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -45,8 +59,18 @@ export function LoginPage() {
 
     setSubmitting(true)
     try {
-      const result = await login({ email: email.trim(), password })
+      const result = await login({
+        email: email.trim(),
+        password,
+        rememberMe,
+      })
       setApiResult(result)
+
+      if (result.status === 'success') {
+        setPassword('')
+        setErrors({})
+        setRedirecting(true)
+      }
     } finally {
       setSubmitting(false)
     }
@@ -117,18 +141,57 @@ export function LoginPage() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`flex items-start gap-3 px-4 py-3.5 rounded-xl border text-sm font-medium ${
-                    apiResult.status === 'not_connected'
-                      ? 'bg-[#F5D66B]/20 border-[#F5D66B] text-[#5A4200]'
-                      : apiResult.status === 'success'
-                        ? 'bg-[#B9DDCC]/25 border-[#B9DDCC] text-[#1E4D38]'
-                        : 'bg-[#F4775B]/10 border-[#F4775B]/40 text-[#C0421F]'
+                  className={`flex flex-col gap-2 px-4 py-3.5 rounded-xl border text-sm font-medium ${
+                    apiResult.status === 'success'
+                      ? 'bg-[#B9DDCC]/25 border-[#B9DDCC] text-[#1E4D38]'
+                      : apiResult.status === 'account_locked'
+                        ? 'bg-[#F5D66B]/25 border-[#F5D66B] text-[#5A4200]'
+                        : apiResult.status === 'not_connected'
+                          ? 'bg-[#F5D66B]/20 border-[#F5D66B] text-[#5A4200]'
+                          : 'bg-[#F4775B]/10 border-[#F4775B]/40 text-[#C0421F]'
                   }`}
                 >
-                  <span className="mt-0.5 text-base leading-none" aria-hidden="true">
-                    {apiResult.status === 'not_connected' ? '⚠️' : '✕'}
-                  </span>
-                  <span className="text-xs sm:text-sm">{apiResult.message}</span>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 text-base leading-none" aria-hidden="true">
+                      {apiResult.status === 'success'
+                        ? '✓'
+                        : apiResult.status === 'account_locked'
+                          ? '🔒'
+                          : apiResult.status === 'not_connected'
+                            ? '⚠️'
+                            : '✕'}
+                    </span>
+                    <div className="flex-1 space-y-1.5">
+                      <p className="text-xs sm:text-sm font-semibold">{apiResult.message}</p>
+                      {redirecting && (
+                        <p className="text-xs opacity-80 flex items-center gap-1.5 font-medium">
+                          <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                            <path d="M12 2a10 10 0 0 1 10 10" />
+                          </svg>
+                          <span>Đang chuyển hướng về trang chủ... • Redirecting to home...</span>
+                        </p>
+                      )}
+                      {apiResult.errors && apiResult.errors.length > 0 && (
+                        <ul className="list-disc list-inside text-xs space-y-0.5 opacity-90 pl-1">
+                          {apiResult.errors.map((err, idx) => (
+                            <li key={idx}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {apiResult.status === 'success' && (
+                        <div className="pt-1.5">
+                          <a
+                            href="#/discover"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3457E5] text-white text-xs font-bold hover:bg-[#2844BC] shadow-xs transition-colors"
+                          >
+                            <span>Khám phá sách ngay • Browse books now</span>
+                            <span>→</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -146,6 +209,7 @@ export function LoginPage() {
                     id="login-email"
                     type="email"
                     autoComplete="email"
+                    disabled={submitting || redirecting}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value)
@@ -154,7 +218,7 @@ export function LoginPage() {
                     placeholder="name@example.com"
                     aria-invalid={errors.email ? 'true' : 'false'}
                     aria-describedby={errors.email ? 'login-email-error' : undefined}
-                    className={`w-full px-4 py-3 rounded-xl border text-sm text-[#25272B] bg-white placeholder:text-[#25272B]/40 focus:outline-none focus:ring-2 transition-all ${
+                    className={`w-full px-4 py-3 rounded-xl border text-sm text-[#25272B] bg-white placeholder:text-[#25272B]/40 focus:outline-none focus:ring-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed ${
                       errors.email
                         ? 'border-[#F4775B] focus:ring-[#F4775B]/25 focus:border-[#F4775B]'
                         : 'border-[#E8DFC9] focus:ring-[#3457E5]/20 focus:border-[#3457E5]'
@@ -189,11 +253,26 @@ export function LoginPage() {
                   error={errors.password}
                 />
 
+                {/* Remember Me */}
+                <div className="flex items-center justify-between text-sm pt-0.5">
+                  <label htmlFor="login-remember" className="flex items-center gap-2 cursor-pointer select-none text-[#25272B]/80 font-medium hover:text-[#25272B]">
+                    <input
+                      id="login-remember"
+                      type="checkbox"
+                      disabled={submitting || redirecting}
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded-md border-[#E8DFC9] text-[#3457E5] focus:ring-[#3457E5]/30 focus:ring-offset-0 cursor-pointer accent-[#3457E5]"
+                    />
+                    <span>Remember me • Ghi nhớ đăng nhập</span>
+                  </label>
+                </div>
+
                 {/* Submit button */}
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || redirecting}
                     className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm sm:text-base font-bold shadow-xs transition-colors cursor-pointer"
                   >
                     {submitting ? (
@@ -204,6 +283,8 @@ export function LoginPage() {
                         </svg>
                         <span>Signing in...</span>
                       </>
+                    ) : redirecting ? (
+                      <span>Redirecting...</span>
                     ) : (
                       <span>Sign in</span>
                     )}
@@ -224,7 +305,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* ── RIGHT COLUMN: Book Cover Collage (Hidden on small mobile if needed, visible on lg) ── */}
+          {/* ── RIGHT COLUMN: Book Cover Collage ── */}
           <div className="hidden lg:block relative bg-[#25272B]">
             <AuthBookShowcase />
           </div>

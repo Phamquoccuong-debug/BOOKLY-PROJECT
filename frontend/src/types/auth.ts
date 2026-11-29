@@ -20,6 +20,7 @@ export interface AuthUser {
 export interface LoginPayload {
   email: string
   password: string
+  rememberMe?: boolean
 }
 
 // ─── Register Payload ─────────────────────────────────────────────────────────
@@ -43,6 +44,14 @@ export interface RegisterResponseData {
   message: string
 }
 
+export interface LoginResponseData {
+  userId: number
+  fullName: string
+  email: string
+  role: string
+  message: string
+}
+
 export interface CsrfTokenResponse {
   csrfToken: string
   headerName: string
@@ -54,6 +63,7 @@ export type AuthServiceStatus =
   | 'not_connected'
   | 'success'
   | 'invalid_credentials'
+  | 'account_locked'
   | 'email_taken'
   | 'validation_error'
   | 'invalid_csrf_token'
@@ -63,6 +73,6 @@ export interface AuthResult {
   status: AuthServiceStatus
   message: string
   user?: AuthUser
-  data?: RegisterResponseData
+  data?: RegisterResponseData | LoginResponseData
   errors?: string[]
 }

@@ -14,6 +14,7 @@ import type {
   AuthResult,
   CsrfTokenResponse,
   RegisterResponseData,
+  LoginResponseData,
 } from '../types/auth'
 
 /**
@@ -43,13 +44,111 @@ export async function fetchCsrfToken(): Promise<CsrfTokenResponse | null> {
   }
 }
 
-// ─── Login (Reserved for future step) ─────────────────────────────────────────
+// ─── Login ────────────────────────────────────────────────────────────────────
 
-export async function login(_payload: LoginPayload): Promise<AuthResult> {
-  return {
-    status: 'not_connected',
-    message:
-      'Chức năng đăng nhập đang được hoàn thiện ở bước tiếp theo. • Login functionality will be implemented in the next step.',
+export async function login(payload: LoginPayload): Promise<AuthResult> {
+  try {
+    // 1. Fetch CSRF token and set HttpOnly antiforgery cookie
+    const csrfData = await fetchCsrfToken()
+    if (!csrfData || !csrfData.csrfToken) {
+      return {
+        status: 'server_error',
+        message:
+          'Không thể thiết lập kết nối an toàn với máy chủ (lỗi CSRF). Vui lòng thử lại sau. • Unable to establish secure connection with server (CSRF error). Please try again.',
+      }
+    }
+
+    const headerName = csrfData.headerName || 'X-CSRF-TOKEN'
+
+    // 2. Send login request with CSRF token header and credentials: 'include'
+    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        [headerName]: csrfData.csrfToken,
+      },
+      body: JSON.stringify({
+        email: payload.email,
+        password: payload.password,
+        rememberMe: payload.rememberMe ?? false,
+      }),
+    })
+
+    // 3. Handle responses
+    if (res.status === 200) {
+      const data = (await res.json()) as LoginResponseData
+      return {
+        status: 'success',
+        message: data.message || 'Đăng nhập thành công! • Logged in successfully.',
+        data,
+      }
+    }
+
+    if (res.status === 401) {
+      const errorJson = await res.json().catch(() => null)
+      return {
+        status: 'invalid_credentials',
+        message:
+          errorJson?.message ||
+          'Email hoặc mật khẩu không chính xác. • Invalid email or password.',
+      }
+    }
+
+    if (res.status === 423) {
+      const errorJson = await res.json().catch(() => null)
+      return {
+        status: 'account_locked',
+        message:
+          errorJson?.message ||
+          'Tài khoản tạm thời bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút. • Account temporarily locked due to multiple failed login attempts. Please try again in 15 minutes.',
+      }
+    }
+
+    if (res.status === 400) {
+      const errorJson = await res.json().catch(() => null)
+      const errorList: string[] = []
+
+      if (errorJson?.errors) {
+        if (Array.isArray(errorJson.errors)) {
+          errorList.push(...errorJson.errors)
+        } else if (typeof errorJson.errors === 'object') {
+          for (const key of Object.keys(errorJson.errors)) {
+            const msgs = errorJson.errors[key]
+            if (Array.isArray(msgs)) {
+              errorList.push(...msgs)
+            } else if (typeof msgs === 'string') {
+              errorList.push(msgs)
+            }
+          }
+        }
+      }
+
+      return {
+        status: 'validation_error',
+        message:
+          errorJson?.message ||
+          'Dữ liệu đăng nhập không hợp lệ hoặc mã bảo mật đã hết hạn. • Invalid login data or expired security token.',
+        errors: errorList.length > 0 ? errorList : undefined,
+      }
+    }
+
+    // Server or unhandled errors (500, etc.)
+    const errorJson = await res.json().catch(() => null)
+    return {
+      status: 'server_error',
+      message:
+        errorJson?.message ||
+        `Đã xảy ra lỗi máy chủ (${res.status}). Vui lòng thử lại sau. • Server error occurred (${res.status}).`,
+    }
+  } catch (error) {
+    console.error('Login network error:', error)
+    return {
+      status: 'server_error',
+      message:
+        'Không thể kết nối đến máy chủ backend (http://localhost:5000). Vui lòng đảm bảo backend đang hoạt động. • Unable to connect to backend server. Please verify backend is running.',
+    }
   }
 }
 
