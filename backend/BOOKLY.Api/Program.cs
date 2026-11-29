@@ -1,13 +1,25 @@
+using System.Security.Claims;
+using BOOKLY.Api.Constants;
 using BOOKLY.Api.Data;
 using BOOKLY.Api.Entities;
+using BOOKLY.Api.Infrastructure;
+using BOOKLY.Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddControllersWithViews();
+// Add services to the container with Development-only controller routing convention
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Conventions.Add(new DevelopmentOnlyControllerConvention(builder.Environment.IsDevelopment()));
+});
+
+// Register User Role Service
+builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -69,6 +81,90 @@ builder.Services.AddAuthentication(options =>
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     };
+
+    // Real-time account status and security stamp validation on every authenticated request
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (context.Principal?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var userIdStr = context.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var userId))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
+        try
+        {
+            var dbContext = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+            var userRecord = await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.Status, u.SecurityStamp })
+                .FirstOrDefaultAsync();
+
+            if (userRecord == null || !string.Equals(userRecord.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return;
+            }
+
+            // Dynamically resolve Identity's configured SecurityStampClaimType
+            var identityOptions = context.HttpContext.RequestServices
+                .GetRequiredService<IOptions<IdentityOptions>>().Value;
+            var securityStampClaimType = identityOptions.ClaimsIdentity.SecurityStampClaimType;
+
+            var cookieSecurityStamp = context.Principal.FindFirst(securityStampClaimType)?.Value;
+
+            // Strict Validation: If SecurityStamp claim is missing or empty in the cookie -> REJECT!
+            if (string.IsNullOrWhiteSpace(cookieSecurityStamp))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return;
+            }
+
+            // SecurityStamp mismatch check
+            if (!string.Equals(cookieSecurityStamp, userRecord.SecurityStamp, StringComparison.Ordinal))
+            {
+                // Security stamp changed (e.g. role changed, password reset, or session revoked)
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("CookieSecurityValidator");
+            logger.LogError(ex, "Database connection error during cookie validation for UserId {UserId}. Denying access (fail-secure).", userId);
+
+            // Fail-secure: Deny access if account cannot be verified
+            context.RejectPrincipal();
+        }
+    };
+});
+
+// Configure Authorization Policies matching AppRoles
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AppPolicies.RequireCustomer, policy =>
+        policy.RequireRole(AppRoles.Customer));
+
+    options.AddPolicy(AppPolicies.RequireStaff, policy =>
+        policy.RequireRole(AppRoles.Staff));
+
+    options.AddPolicy(AppPolicies.RequireAdmin, policy =>
+        policy.RequireRole(AppRoles.Admin));
+
+    options.AddPolicy(AppPolicies.RequireStaffOrAdmin, policy =>
+        policy.RequireRole(AppRoles.Staff, AppRoles.Admin));
 });
 
 // Configure Antiforgery (CSRF) Protection
