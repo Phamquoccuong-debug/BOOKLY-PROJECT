@@ -2,6 +2,7 @@ using BOOKLY.Api.Data;
 using BOOKLY.Api.DTOs.Auth;
 using BOOKLY.Api.Entities;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -247,6 +248,54 @@ public class AuthController : ControllerBase
             Email = user.Email!,
             Role = primaryRole,
             Message = "Đăng nhập thành công!"
+        };
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Retrieves the profile information of the currently authenticated user based on the HttpOnly cookie.
+    /// Does not require CSRF token because this is a read-only idempotent operation.
+    /// </summary>
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> GetCurrentUser()
+    {
+        // 1. Retrieve the current user from the ClaimsPrincipal identity
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null)
+        {
+            _logger.LogWarning("Authenticated user claim present but user record not found in database.");
+            return Unauthorized(new
+            {
+                status = "unauthorized",
+                message = "Người dùng không tồn tại hoặc phiên đăng nhập không hợp lệ."
+            });
+        }
+
+        // 2. Check if the user account is still ACTIVE
+        if (!string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("User '{Email}' (Id: {UserId}) attempted to access /api/auth/me with inactive status '{Status}'.",
+                user.Email, user.Id, user.Status);
+            return Unauthorized(new
+            {
+                status = "account_inactive",
+                message = "Tài khoản của bạn đã bị vô hiệu hóa hoặc không còn hoạt động."
+            });
+        }
+
+        // 3. Retrieve actual role(s) from Identity (not hardcoded)
+        var roles = await _userManager.GetRolesAsync(user);
+        var primaryRole = roles.FirstOrDefault() ?? "Customer";
+
+        var response = new CurrentUserResponseDto
+        {
+            UserId = user.Id,
+            FullName = user.FullName,
+            Email = user.Email ?? string.Empty,
+            Role = primaryRole,
+            Status = user.Status
         };
 
         return Ok(response);
