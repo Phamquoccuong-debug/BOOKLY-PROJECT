@@ -300,4 +300,36 @@ public class AuthController : ControllerBase
 
         return Ok(response);
     }
+
+    /// <summary>
+    /// Signs out the currently authenticated user and clears the 'BOOKLY.Auth' cookie from the client.
+    /// Requires an authenticated session and a valid CSRF token in the 'X-CSRF-TOKEN' header.
+    /// </summary>
+    [HttpPost("logout")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User);
+            await _signInManager.SignOutAsync();
+
+            _logger.LogInformation("User (Id: {UserId}) logged out successfully.", userId);
+
+            return Ok(new
+            {
+                message = "Đăng xuất thành công."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error occurred during user logout.");
+            return StatusCode(StatusCodes.Status500InternalServerError, new
+            {
+                status = "server_error",
+                message = "Đã xảy ra lỗi máy chủ trong quá trình xử lý đăng xuất. Vui lòng thử lại sau."
+            });
+        }
+    }
 }
