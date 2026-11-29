@@ -12,6 +12,7 @@ namespace BOOKLY.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly ApplicationDbContext _context;
     private readonly IAntiforgery _antiforgery;
@@ -19,12 +20,14 @@ public class AuthController : ControllerBase
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
         RoleManager<ApplicationRole> roleManager,
         ApplicationDbContext context,
         IAntiforgery antiforgery,
         ILogger<AuthController> logger)
     {
         _userManager = userManager;
+        _signInManager = signInManager;
         _roleManager = roleManager;
         _context = context;
         _antiforgery = antiforgery;
@@ -156,5 +159,96 @@ public class AuthController : ControllerBase
                 message = "Đã xảy ra lỗi máy chủ trong quá trình xử lý đăng ký. Vui lòng thử lại sau."
             });
         }
+    }
+
+    /// <summary>
+    /// Authenticates a user using email and password, and issues an HttpOnly authentication cookie.
+    /// Requires a valid CSRF token in the 'X-CSRF-TOKEN' header along with the antiforgery cookie.
+    /// </summary>
+    [HttpPost("login")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login([FromBody] LoginDto dto)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                status = "validation_error",
+                message = "Dữ liệu đăng nhập không hợp lệ.",
+                errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+            });
+        }
+
+        var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+
+        // 1. Find user by email
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (user == null)
+        {
+            // Generic error message to prevent account enumeration
+            return Unauthorized(new
+            {
+                status = "invalid_credentials",
+                message = "Email hoặc mật khẩu không chính xác."
+            });
+        }
+
+        // 2. Check user status (must be ACTIVE)
+        if (!string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("Login attempt for non-active account '{Email}' with status '{Status}'.", user.Email, user.Status);
+            // Generic error message to avoid revealing account status or existence
+            return Unauthorized(new
+            {
+                status = "invalid_credentials",
+                message = "Email hoặc mật khẩu không chính xác."
+            });
+        }
+
+        // 3. Attempt password sign-in with lockoutOnFailure: true
+        var result = await _signInManager.PasswordSignInAsync(
+            user,
+            dto.Password,
+            isPersistent: dto.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.IsLockedOut)
+        {
+            _logger.LogWarning("User account '{Email}' is locked out.", user.Email);
+            return StatusCode(StatusCodes.Status423Locked, new
+            {
+                status = "account_locked",
+                message = "Tài khoản tạm thời bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút."
+            });
+        }
+
+        if (!result.Succeeded)
+        {
+            return Unauthorized(new
+            {
+                status = "invalid_credentials",
+                message = "Email hoặc mật khẩu không chính xác."
+            });
+        }
+
+        // 4. Fetch user roles
+        var roles = await _userManager.GetRolesAsync(user);
+        var primaryRole = roles.FirstOrDefault() ?? "Customer";
+
+        _logger.LogInformation("User '{Email}' (Id: {UserId}) logged in successfully with role '{Role}'.",
+            user.Email, user.Id, primaryRole);
+
+        var response = new LoginResponseDto
+        {
+            UserId = user.Id,
+            FullName = user.FullName,
+            Email = user.Email!,
+            Role = primaryRole,
+            Message = "Đăng nhập thành công!"
+        };
+
+        return Ok(response);
     }
 }
