@@ -75,13 +75,31 @@ export function OrderSummary({ subtotal }: OrderSummaryProps) {
           <span>Thanh toán • Checkout</span>
         </button>
 
-        <p className="text-[11px] text-[#25272B]/50 text-center leading-snug">
-          🔐 Tính năng thanh toán sẽ ra mắt trong phiên bản tiếp theo.
-          <br />
-          <span className="italic">
-            Checkout coming soon – authentication required.
-          </span>
-        </p>
+        <div className="bg-[#FFF8EF] rounded-xl border border-[#E8DFC9] p-3 text-center space-y-1">
+          <p className="text-xs font-semibold text-[#25272B]">
+            🔐 Yêu cầu đăng nhập trước khi thanh toán
+          </p>
+          <p className="text-[11px] text-[#25272B]/65">
+            Quý khách vui lòng{' '}
+            <a
+              href="#/login"
+              className="text-[#3457E5] font-bold underline underline-offset-2 hover:text-[#2844BC]"
+            >
+              đăng nhập
+            </a>{' '}
+            hoặc{' '}
+            <a
+              href="#/register"
+              className="text-[#3457E5] font-bold underline underline-offset-2 hover:text-[#2844BC]"
+            >
+              tạo tài khoản
+            </a>{' '}
+            để tiếp tục.
+          </p>
+          <p className="text-[10px] text-[#25272B]/45 italic pt-1">
+            * Cổng thanh toán và backend API sẽ được kích hoạt trong bước tiếp theo.
+          </p>
+        </div>
       </div>
 
       {/* Trust badges */}

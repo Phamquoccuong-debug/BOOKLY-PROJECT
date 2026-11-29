@@ -124,10 +124,10 @@ export function Header() {
               </svg>
             </button>
 
-            {/* Nút Tài khoản (Ghost Button) */}
+            {/* Auth navigation: Login button (unauthenticated state) */}
             <a
-              href="#account"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs lg:text-sm font-semibold text-[#25272B] hover:text-[#3457E5] hover:bg-[#3457E5]/8 rounded-full border border-transparent hover:border-[#E8DFC9] transition-all"
+              href="#/login"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs lg:text-sm font-semibold text-[#25272B] hover:text-[#3457E5] hover:bg-[#3457E5]/8 rounded-full border border-transparent hover:border-[#E8DFC9] transition-all"
             >
               <svg
                 className="w-4 h-4 text-[#25272B]"
@@ -142,7 +142,7 @@ export function Header() {
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <span>Tài khoản</span>
+              <span>Đăng nhập</span>
             </a>
 
             {/* Nút Giỏ hàng kèm Badge số lượng */}
@@ -258,15 +258,15 @@ export function Header() {
               ))}
             </nav>
 
-            {/* Nút tài khoản di động */}
+            {/* Auth link: Login only (mobile, unauthenticated) */}
             <div className="pt-2 border-t border-[#E8DFC9]">
               <a
-                href="#account"
+                href="#/login"
                 onClick={handleMobileNavClick}
-                className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#E8DFC9] bg-white/70 hover:bg-white text-[#25272B] hover:text-[#3457E5] font-semibold text-sm transition-colors"
+                className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#3457E5] bg-[#3457E5] text-white font-bold text-sm transition-colors hover:bg-[#2844BC]"
               >
                 <svg
-                  className="w-4 h-4 text-[#25272B]"
+                  className="w-4 h-4"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -278,7 +278,7 @@ export function Header() {
                   <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
-                <span>Tài khoản của tôi</span>
+                <span>Đăng nhập</span>
               </a>
             </div>
           </div>

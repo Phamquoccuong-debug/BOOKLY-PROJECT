@@ -6,12 +6,16 @@ import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
 import { CartPage } from './pages/Cart'
 import { CartProvider } from './context/CartContext'
+import { LoginPage } from './pages/Login'
+import { RegisterPage } from './pages/Register'
 
 type AppRoute =
   | { name: 'home' }
   | { name: 'books' }
   | { name: 'book-detail'; bookId: string }
   | { name: 'cart' }
+  | { name: 'login' }
+  | { name: 'register' }
 
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
@@ -30,6 +34,16 @@ function parseHashRoute(hashString: string): AppRoute {
   // Match #cart or #/cart
   if (hash === '#cart' || hash === '#/cart') {
     return { name: 'cart' }
+  }
+
+  // Match #login or #/login
+  if (hash === '#login' || hash === '#/login') {
+    return { name: 'login' }
+  }
+
+  // Match #register or #/register
+  if (hash === '#register' || hash === '#/register') {
+    return { name: 'register' }
   }
 
   // Default to home for #discover, #home, empty string, etc.
@@ -65,6 +79,10 @@ function App() {
           <BooksPage />
         ) : currentRoute.name === 'cart' ? (
           <CartPage />
+        ) : currentRoute.name === 'login' ? (
+          <LoginPage />
+        ) : currentRoute.name === 'register' ? (
+          <RegisterPage />
         ) : (
           <Home />
         )}
