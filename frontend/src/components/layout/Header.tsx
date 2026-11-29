@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useCart } from '../../context/useCart'
+import { useAuth } from '../../context/useAuth'
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const { totalQuantity: cartItemCount } = useCart()
+  const { user, status: authStatus } = useAuth()
 
   const navLinks = [
     { label: 'Khám phá', href: '#discover' },
@@ -124,26 +126,61 @@ export function Header() {
               </svg>
             </button>
 
-            {/* Auth navigation: Login button (unauthenticated state) */}
-            <a
-              href="#/login"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs lg:text-sm font-semibold text-[#25272B] hover:text-[#3457E5] hover:bg-[#3457E5]/8 rounded-full border border-transparent hover:border-[#E8DFC9] transition-all"
-            >
-              <svg
-                className="w-4 h-4 text-[#25272B]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            {/* Auth navigation: Desktop */}
+            {authStatus === 'loading' ? (
+              <div
+                className="hidden sm:inline-flex items-center h-8 w-24 bg-[#E8DFC9]/40 rounded-full animate-pulse"
                 aria-hidden="true"
+              />
+            ) : authStatus === 'authenticated' && user ? (
+              <div className="hidden sm:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/90 border border-[#E8DFC9] shadow-2xs">
+                {/* Initial Avatar */}
+                <div
+                  className="w-7 h-7 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-xs font-bold shadow-2xs shrink-0"
+                  aria-hidden="true"
+                >
+                  {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
+                </div>
+
+                {/* Name */}
+                <span className="text-xs lg:text-sm font-bold text-[#25272B] max-w-[120px] truncate">
+                  {user.fullName}
+                </span>
+
+                {/* Role Badge */}
+                <span
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
+                    user.role === 'Admin'
+                      ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
+                      : user.role === 'Staff'
+                        ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
+                        : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
+                  }`}
+                >
+                  {user.role}
+                </span>
+              </div>
+            ) : (
+              <a
+                href="#/login"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs lg:text-sm font-semibold text-[#25272B] hover:text-[#3457E5] hover:bg-[#3457E5]/8 rounded-full border border-transparent hover:border-[#E8DFC9] transition-all"
               >
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              <span>Đăng nhập</span>
-            </a>
+                <svg
+                  className="w-4 h-4 text-[#25272B]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>Đăng nhập</span>
+              </a>
+            )}
 
             {/* Nút Giỏ hàng kèm Badge số lượng */}
             <a
@@ -258,28 +295,61 @@ export function Header() {
               ))}
             </nav>
 
-            {/* Auth link: Login only (mobile, unauthenticated) */}
+            {/* Auth section (mobile) */}
             <div className="pt-2 border-t border-[#E8DFC9]">
-              <a
-                href="#/login"
-                onClick={handleMobileNavClick}
-                className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#3457E5] bg-[#3457E5] text-white font-bold text-sm transition-colors hover:bg-[#2844BC]"
-              >
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              {authStatus === 'loading' ? (
+                <div
+                  className="min-h-[44px] w-full bg-[#E8DFC9]/40 rounded-xl animate-pulse"
                   aria-hidden="true"
+                />
+              ) : authStatus === 'authenticated' && user ? (
+                <div className="flex items-center gap-3 p-3 bg-white/90 rounded-2xl border border-[#E8DFC9]">
+                  <div
+                    className="w-10 h-10 rounded-full bg-[#3457E5] text-white flex items-center justify-center text-sm font-bold shadow-2xs shrink-0"
+                    aria-hidden="true"
+                  >
+                    {user.fullName ? user.fullName.trim()[0].toUpperCase() : 'U'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-bold text-[#25272B] truncate">{user.fullName}</p>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${
+                          user.role === 'Admin'
+                            ? 'bg-[#7C3AED]/10 text-[#7C3AED] border-[#7C3AED]/20'
+                            : user.role === 'Staff'
+                              ? 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20'
+                              : 'bg-[#F4775B]/10 text-[#C0421F] border-[#F4775B]/20'
+                        }`}
+                      >
+                        {user.role}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#25272B]/60 truncate">{user.email}</p>
+                  </div>
+                </div>
+              ) : (
+                <a
+                  href="#/login"
+                  onClick={handleMobileNavClick}
+                  className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#3457E5] bg-[#3457E5] text-white font-bold text-sm transition-colors hover:bg-[#2844BC]"
                 >
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-                <span>Đăng nhập</span>
-              </a>
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  <span>Đăng nhập</span>
+                </a>
+              )}
             </div>
           </div>
         )}

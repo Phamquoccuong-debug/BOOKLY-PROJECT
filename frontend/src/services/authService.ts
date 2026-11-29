@@ -15,6 +15,8 @@ import type {
   CsrfTokenResponse,
   RegisterResponseData,
   LoginResponseData,
+  CurrentUser,
+  GetCurrentUserResult,
 } from '../types/auth'
 
 /**
@@ -41,6 +43,55 @@ export async function fetchCsrfToken(): Promise<CsrfTokenResponse | null> {
   } catch (error) {
     console.error('Network error while requesting CSRF token:', error)
     return null
+  }
+}
+
+// ─── Current User ─────────────────────────────────────────────────────────────
+
+/**
+ * Retrieves the current authenticated user's profile from GET /api/auth/me
+ * using the HttpOnly 'BOOKLY.Auth' cookie.
+ * No CSRF token is required as this is a read-only GET request.
+ */
+export async function getCurrentUser(): Promise<GetCurrentUserResult> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+      },
+    })
+
+    if (res.status === 200) {
+      const user = (await res.json()) as CurrentUser
+      return {
+        status: 'success',
+        user,
+      }
+    }
+
+    if (res.status === 401) {
+      return {
+        status: 'unauthenticated',
+        message: 'Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. • Unauthenticated or session expired.',
+      }
+    }
+
+    const errorJson = await res.json().catch(() => null)
+    return {
+      status: 'error',
+      message:
+        errorJson?.message ||
+        `Lỗi máy chủ (${res.status}). Vui lòng thử lại sau. • Server error (${res.status}).`,
+    }
+  } catch (error) {
+    console.error('Failed to get current user:', error)
+    return {
+      status: 'error',
+      message:
+        'Không thể kết nối đến máy chủ backend (http://localhost:5000). • Unable to connect to backend server.',
+    }
   }
 }
 

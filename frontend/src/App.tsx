@@ -6,6 +6,7 @@ import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
 import { CartPage } from './pages/Cart'
 import { CartProvider } from './context/CartContext'
+import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
 
@@ -67,30 +68,32 @@ function App() {
   }, [])
 
   return (
-    <CartProvider>
-      <div className="min-h-screen flex flex-col bg-[#FFF8EF] text-[#25272B] font-sans antialiased selection:bg-[#F5D66B]/60 selection:text-[#25272B]">
-        {/* Top Header Navigation */}
-        <Header />
+    <AuthProvider>
+      <CartProvider>
+        <div className="min-h-screen flex flex-col bg-[#FFF8EF] text-[#25272B] font-sans antialiased selection:bg-[#F5D66B]/60 selection:text-[#25272B]">
+          {/* Top Header Navigation */}
+          <Header />
 
-        {/* Dynamic View Router */}
-        {currentRoute.name === 'book-detail' ? (
-          <BookDetailPage bookId={currentRoute.bookId} />
-        ) : currentRoute.name === 'books' ? (
-          <BooksPage />
-        ) : currentRoute.name === 'cart' ? (
-          <CartPage />
-        ) : currentRoute.name === 'login' ? (
-          <LoginPage />
-        ) : currentRoute.name === 'register' ? (
-          <RegisterPage />
-        ) : (
-          <Home />
-        )}
+          {/* Dynamic View Router */}
+          {currentRoute.name === 'book-detail' ? (
+            <BookDetailPage bookId={currentRoute.bookId} />
+          ) : currentRoute.name === 'books' ? (
+            <BooksPage />
+          ) : currentRoute.name === 'cart' ? (
+            <CartPage />
+          ) : currentRoute.name === 'login' ? (
+            <LoginPage />
+          ) : currentRoute.name === 'register' ? (
+            <RegisterPage />
+          ) : (
+            <Home />
+          )}
 
-        {/* Bottom Footer */}
-        <Footer />
-      </div>
-    </CartProvider>
+          {/* Bottom Footer */}
+          <Footer />
+        </div>
+      </CartProvider>
+    </AuthProvider>
   )
 }
 

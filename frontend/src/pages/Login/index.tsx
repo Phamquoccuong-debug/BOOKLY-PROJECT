@@ -1,5 +1,6 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { login } from '../../services/authService'
+import { useAuth } from '../../context/useAuth'
 import { PasswordInput } from '../../components/ui/PasswordInput'
 import { AuthBookShowcase } from '../../components/auth/AuthBookShowcase'
 import type { AuthResult } from '../../types/auth'
@@ -29,6 +30,7 @@ function validate(email: string, password: string): LoginErrors {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function LoginPage() {
+  const { refreshUser } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
@@ -64,12 +66,25 @@ export function LoginPage() {
         password,
         rememberMe,
       })
-      setApiResult(result)
 
       if (result.status === 'success') {
+        // Fetch full verified user profile via /me before declaring authenticated state
+        const verifiedUser = await refreshUser()
+        if (!verifiedUser) {
+          setApiResult({
+            status: 'server_error',
+            message:
+              'Đăng nhập thành công nhưng không thể xác thực thông tin tài khoản qua phiên làm việc. Vui lòng thử lại. • Login succeeded but failed to verify profile session.',
+          })
+          return
+        }
+
+        setApiResult(result)
         setPassword('')
         setErrors({})
         setRedirecting(true)
+      } else {
+        setApiResult(result)
       }
     } finally {
       setSubmitting(false)

@@ -57,6 +57,24 @@ export interface CsrfTokenResponse {
   headerName: string
 }
 
+// ─── Current User (matches Backend CurrentUserResponseDto) ─────────────────────
+
+export interface CurrentUser {
+  userId: number
+  fullName: string
+  email: string
+  role: string
+  status: string
+}
+
+export type GetCurrentUserStatus = 'success' | 'unauthenticated' | 'error'
+
+export interface GetCurrentUserResult {
+  status: GetCurrentUserStatus
+  user?: CurrentUser
+  message?: string
+}
+
 // ─── Auth Service Response ────────────────────────────────────────────────────
 
 export type AuthServiceStatus =
