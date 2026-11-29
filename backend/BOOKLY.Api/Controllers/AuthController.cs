@@ -48,8 +48,10 @@ public class AuthController : ControllerBase
 
     /// <summary>
     /// Registers a new user account with default 'Customer' role inside an atomic database transaction.
+    /// Requires a valid Antiforgery (CSRF) token supplied in the 'X-CSRF-TOKEN' header along with the antiforgery cookie.
     /// </summary>
     [HttpPost("register")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register([FromBody] RegisterDto dto)
     {
         if (!ModelState.IsValid)

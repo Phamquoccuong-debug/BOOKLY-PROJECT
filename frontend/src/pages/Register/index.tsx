@@ -26,17 +26,26 @@ function validate(
 
   if (!fullName.trim()) {
     errors.fullName = 'Full name is required. • Vui lòng nhập họ và tên.'
+  } else if (fullName.trim().length < 2) {
+    errors.fullName = 'Full name must be at least 2 characters. • Họ và tên tối thiểu 2 ký tự.'
+  } else if (fullName.trim().length > 150) {
+    errors.fullName = 'Full name must not exceed 150 characters. • Họ và tên tối đa 150 ký tự.'
   }
+
   if (!email.trim()) {
     errors.email = 'Email address is required. • Vui lòng nhập email.'
   } else if (!EMAIL_RE.test(email.trim())) {
     errors.email = 'Invalid email address. • Địa chỉ email không hợp lệ.'
   }
+
   if (!password) {
     errors.password = 'Password is required. • Vui lòng nhập mật khẩu.'
   } else if (password.length < MIN_PASSWORD_LENGTH) {
     errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters. • Mật khẩu tối thiểu ${MIN_PASSWORD_LENGTH} ký tự.`
+  } else if (!/(?=.*[a-z])(?=.*\d)/.test(password)) {
+    errors.password = 'Password must contain at least 1 lowercase letter and 1 number. • Mật khẩu phải chứa ít nhất 1 chữ thường và 1 số.'
   }
+
   if (!confirmPassword) {
     errors.confirmPassword = 'Confirm password is required. • Vui lòng xác nhận mật khẩu.'
   } else if (password && confirmPassword !== password) {
@@ -75,9 +84,23 @@ export function RegisterPage() {
         fullName: fullName.trim(),
         email: email.trim(),
         password,
-        // Role is NOT included – the backend assigns 'customer' automatically
+        confirmPassword,
       })
       setApiResult(result)
+
+      if (result.status === 'success') {
+        // Clear sensitive inputs and fields
+        setFullName('')
+        setEmail('')
+        setPassword('')
+        setConfirmPassword('')
+        setErrors({})
+      } else if (result.status === 'email_taken') {
+        setErrors((prev) => ({
+          ...prev,
+          email: result.message,
+        }))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -148,18 +171,40 @@ export function RegisterPage() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className={`flex items-start gap-3 px-4 py-3.5 rounded-xl border text-sm font-medium ${
-                    apiResult.status === 'not_connected'
-                      ? 'bg-[#F5D66B]/20 border-[#F5D66B] text-[#5A4200]'
-                      : apiResult.status === 'success'
-                        ? 'bg-[#B9DDCC]/25 border-[#B9DDCC] text-[#1E4D38]'
+                  className={`flex flex-col gap-2 px-4 py-3.5 rounded-xl border text-sm font-medium ${
+                    apiResult.status === 'success'
+                      ? 'bg-[#B9DDCC]/25 border-[#B9DDCC] text-[#1E4D38]'
+                      : apiResult.status === 'not_connected'
+                        ? 'bg-[#F5D66B]/20 border-[#F5D66B] text-[#5A4200]'
                         : 'bg-[#F4775B]/10 border-[#F4775B]/40 text-[#C0421F]'
                   }`}
                 >
-                  <span className="mt-0.5 text-base leading-none" aria-hidden="true">
-                    {apiResult.status === 'not_connected' ? '⚠️' : '✕'}
-                  </span>
-                  <span className="text-xs sm:text-sm">{apiResult.message}</span>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 text-base leading-none" aria-hidden="true">
+                      {apiResult.status === 'success' ? '✓' : apiResult.status === 'not_connected' ? '⚠️' : '✕'}
+                    </span>
+                    <div className="flex-1 space-y-1.5">
+                      <p className="text-xs sm:text-sm font-semibold">{apiResult.message}</p>
+                      {apiResult.errors && apiResult.errors.length > 0 && (
+                        <ul className="list-disc list-inside text-xs space-y-0.5 opacity-90 pl-1">
+                          {apiResult.errors.map((err, idx) => (
+                            <li key={idx}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {apiResult.status === 'success' && (
+                        <div className="pt-1.5">
+                          <a
+                            href="#/login"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3457E5] text-white text-xs font-bold hover:bg-[#2844BC] shadow-xs transition-colors"
+                          >
+                            <span>Đăng nhập ngay • Log in now</span>
+                            <span>→</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 

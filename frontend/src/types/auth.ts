@@ -2,14 +2,14 @@
 // Role assignment and authorization is enforced by the backend.
 // Frontend uses these types for display / UI branching only.
 
-export type UserRole = 'customer' | 'admin'
+export type UserRole = 'Customer' | 'Staff' | 'Admin' | 'customer' | 'admin'
 
 // ─── Authenticated User ───────────────────────────────────────────────────────
 // Shape returned by the ASP.NET Core API after a successful login.
-// Not yet implemented – reserved for future backend integration.
+// Reserved for future login backend integration.
 
 export interface AuthUser {
-  id: string
+  id: string | number
   fullName: string
   email: string
   role: UserRole
@@ -23,27 +23,46 @@ export interface LoginPayload {
 }
 
 // ─── Register Payload ─────────────────────────────────────────────────────────
-// The role field is intentionally absent; the backend assigns 'customer'
-// to every self-registered account. Users cannot self-assign 'admin'.
+// Matches backend RegisterDto. Role is intentionally absent;
+// the backend hardcodes 'Customer' role in an atomic transaction.
 
 export interface RegisterPayload {
   fullName: string
   email: string
   password: string
+  confirmPassword: string
+}
+
+// ─── Backend Response Contracts ───────────────────────────────────────────────
+
+export interface RegisterResponseData {
+  userId: number
+  fullName: string
+  email: string
+  role: string
+  message: string
+}
+
+export interface CsrfTokenResponse {
+  csrfToken: string
+  headerName: string
 }
 
 // ─── Auth Service Response ────────────────────────────────────────────────────
 
 export type AuthServiceStatus =
-  | 'not_connected' // API not wired yet – current state
+  | 'not_connected'
   | 'success'
   | 'invalid_credentials'
   | 'email_taken'
+  | 'validation_error'
+  | 'invalid_csrf_token'
   | 'server_error'
 
 export interface AuthResult {
   status: AuthServiceStatus
   message: string
   user?: AuthUser
+  data?: RegisterResponseData
+  errors?: string[]
 }
-
