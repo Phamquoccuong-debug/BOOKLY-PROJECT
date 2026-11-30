@@ -13,7 +13,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     }
 
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Publisher> Publishers => Set<Publisher>();
+    public DbSet<Author> Authors => Set<Author>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<BookAuthor> BookAuthors => Set<BookAuthor>();
+    public DbSet<Inventory> Inventory => Set<Inventory>();
+    public DbSet<InventoryLog> InventoryLogs => Set<InventoryLog>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
@@ -88,20 +93,52 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             entity.Property(c => c.Name)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(150);
 
             entity.Property(c => c.Slug)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(180)
+                .IsUnicode(false);
 
             entity.HasIndex(c => c.Slug)
-                .IsUnique();
-
-            entity.Property(c => c.Description)
-                .HasMaxLength(500);
+                .IsUnique()
+                .HasDatabaseName("UQ_Categories_Slug");
 
             entity.Property(c => c.IsActive)
                 .HasDefaultValue(true);
+
+            entity.Property(c => c.CreatedAt)
+                .IsRequired();
+        });
+
+        // ── Publisher Configuration ─────────────────────────────────────────
+        builder.Entity<Publisher>(entity =>
+        {
+            entity.ToTable("Publishers");
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.Name)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            entity.Property(p => p.CreatedAt)
+                .IsRequired();
+        });
+
+        // ── Author Configuration ────────────────────────────────────────────
+        builder.Entity<Author>(entity =>
+        {
+            entity.ToTable("Authors");
+            entity.HasKey(a => a.Id);
+
+            entity.Property(a => a.Name)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            entity.Property(a => a.Bio);
+
+            entity.Property(a => a.CreatedAt)
+                .IsRequired();
         });
 
         // ── Book Configuration ──────────────────────────────────────────────
@@ -110,42 +147,159 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.ToTable("Books", t =>
             {
                 t.HasCheckConstraint("CK_Books_Price", "[Price] >= 0");
-                t.HasCheckConstraint("CK_Books_StockQuantity", "[StockQuantity] >= 0");
             });
 
             entity.HasKey(b => b.Id);
 
-            entity.Property(b => b.Title)
-                .IsRequired()
-                .HasMaxLength(200);
-
-            entity.Property(b => b.Author)
-                .IsRequired()
-                .HasMaxLength(150);
-
-            entity.Property(b => b.Description)
-                .IsRequired()
-                .HasMaxLength(4000);
-
-            entity.Property(b => b.CoverImageUrl)
-                .HasMaxLength(500);
-
-            entity.Property(b => b.Price)
-                .HasPrecision(18, 2);
-
-            entity.Property(b => b.StockQuantity)
+            entity.Property(b => b.CategoryId)
                 .IsRequired();
 
-            entity.Property(b => b.IsActive)
-                .HasDefaultValue(true);
+            entity.Property(b => b.PublisherId);
+
+            entity.Property(b => b.ISBN)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+
+            entity.HasIndex(b => b.ISBN)
+                .IsUnique()
+                .HasFilter("[ISBN] IS NOT NULL")
+                .HasDatabaseName("UX_Books_ISBN");
+
+            entity.Property(b => b.Title)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.HasIndex(b => b.Title)
+                .HasDatabaseName("IX_Books_Title");
+
+            entity.Property(b => b.Description);
+
+            entity.Property(b => b.Price)
+                .IsRequired();
+
+            entity.Property(b => b.CoverImageUrl)
+                .HasMaxLength(1000);
+
+            entity.Property(b => b.PublicationYear);
+
+            entity.Property(b => b.Pages);
+
+            entity.Property(b => b.Status)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue("ACTIVE");
+
+            entity.Property(b => b.CreatedAt)
+                .IsRequired();
+
+            entity.Property(b => b.UpdatedAt)
+                .IsRequired();
 
             entity.HasOne(b => b.Category)
                 .WithMany(c => c.Books)
                 .HasForeignKey(b => b.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(b => b.CategoryId);
-            entity.HasIndex(b => b.IsActive);
+            entity.HasIndex(b => b.CategoryId)
+                .HasDatabaseName("IX_Books_CategoryId");
+
+            entity.HasOne(b => b.Publisher)
+                .WithMany(p => p.Books)
+                .HasForeignKey(b => b.PublisherId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── BookAuthor Configuration (Many-to-Many Junction) ────────────────
+        builder.Entity<BookAuthor>(entity =>
+        {
+            entity.ToTable("BookAuthors");
+
+            entity.HasKey(ba => new { ba.BookId, ba.AuthorId })
+                .HasName("PK_BookAuthors");
+
+            entity.HasOne(ba => ba.Book)
+                .WithMany(b => b.BookAuthors)
+                .HasForeignKey(ba => ba.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ba => ba.Author)
+                .WithMany(a => a.BookAuthors)
+                .HasForeignKey(ba => ba.AuthorId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(ba => ba.AuthorId)
+                .HasDatabaseName("IX_BookAuthors_AuthorId");
+        });
+
+        // ── Inventory Configuration ─────────────────────────────────────────
+        builder.Entity<Inventory>(entity =>
+        {
+            entity.ToTable("Inventory");
+
+            entity.HasKey(i => i.BookId);
+
+            entity.Property(i => i.QuantityOnHand)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(i => i.QuantityReserved)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(i => i.LowStockThreshold)
+                .IsRequired()
+                .HasDefaultValue(5);
+
+            entity.Property(i => i.UpdatedAt)
+                .IsRequired();
+
+            entity.HasOne(i => i.Book)
+                .WithOne(b => b.Inventory)
+                .HasForeignKey<Inventory>(i => i.BookId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── InventoryLog Configuration ──────────────────────────────────────
+        builder.Entity<InventoryLog>(entity =>
+        {
+            entity.ToTable("InventoryLogs");
+
+            entity.HasKey(il => il.Id);
+
+            entity.Property(il => il.BookId)
+                .IsRequired();
+
+            entity.Property(il => il.ChangeQty)
+                .IsRequired();
+
+            entity.Property(il => il.Reason)
+                .IsRequired()
+                .HasMaxLength(30)
+                .IsUnicode(false);
+
+            entity.Property(il => il.OrderId);
+
+            entity.Property(il => il.CreatedBy);
+
+            entity.Property(il => il.CreatedAt)
+                .IsRequired();
+
+            entity.HasOne(il => il.Book)
+                .WithMany(b => b.InventoryLogs)
+                .HasForeignKey(il => il.BookId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(il => il.Creator)
+                .WithMany()
+                .HasForeignKey(il => il.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(il => il.BookId)
+                .HasDatabaseName("IX_InventoryLogs_BookId");
+
+            entity.HasIndex(il => il.OrderId)
+                .HasDatabaseName("IX_InventoryLogs_OrderId");
         });
 
         // ── Cart Configuration ──────────────────────────────────────────────
@@ -177,9 +331,26 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             entity.HasKey(ci => ci.Id);
 
-            // A Cart must not contain duplicate rows for the same Book
+            entity.Property(ci => ci.CartId)
+                .IsRequired();
+
+            entity.Property(ci => ci.BookId)
+                .IsRequired();
+
+            entity.Property(ci => ci.Quantity)
+                .IsRequired()
+                .HasDefaultValue(1);
+
+            entity.Property(ci => ci.CreatedAt)
+                .IsRequired();
+
+            // A Cart must not contain duplicate rows for the same Book (UQ_CartItems_Cart_Book)
             entity.HasIndex(ci => new { ci.CartId, ci.BookId })
-                .IsUnique();
+                .IsUnique()
+                .HasDatabaseName("UQ_CartItems_Cart_Book");
+
+            entity.HasIndex(ci => ci.BookId)
+                .HasDatabaseName("IX_CartItems_BookId");
 
             entity.HasOne(ci => ci.Cart)
                 .WithMany(c => c.Items)
@@ -189,7 +360,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.HasOne(ci => ci.Book)
                 .WithMany(b => b.CartItems)
                 .HasForeignKey(ci => ci.BookId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── Order Configuration ─────────────────────────────────────────────
@@ -253,19 +424,37 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             entity.HasKey(oi => oi.Id);
 
-            entity.Property(oi => oi.UnitPrice)
-                .HasPrecision(18, 2);
+            entity.Property(oi => oi.OrderId)
+                .IsRequired();
+
+            entity.Property(oi => oi.BookId)
+                .IsRequired();
 
             entity.Property(oi => oi.BookTitleSnapshot)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(255);
+
+            entity.Property(oi => oi.UnitPrice)
+                .IsRequired();
+
+            entity.Property(oi => oi.Quantity)
+                .IsRequired();
+
+            entity.Property(oi => oi.LineTotal)
+                .IsRequired();
+
+            entity.HasIndex(oi => oi.OrderId)
+                .HasDatabaseName("IX_OrderItems_OrderId");
+
+            entity.HasIndex(oi => oi.BookId)
+                .HasDatabaseName("IX_OrderItems_BookId");
 
             entity.HasOne(oi => oi.Order)
                 .WithMany(o => o.OrderItems)
                 .HasForeignKey(oi => oi.OrderId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            // Crucial: DeleteBehavior.Restrict preserves historical order data
+            // Crucial: DeleteBehavior.Restrict preserves historical order data (matches SQL NO_ACTION)
             entity.HasOne(oi => oi.Book)
                 .WithMany(b => b.OrderItems)
                 .HasForeignKey(oi => oi.BookId)

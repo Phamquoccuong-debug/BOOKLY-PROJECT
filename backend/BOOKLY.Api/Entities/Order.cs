@@ -2,7 +2,7 @@ namespace BOOKLY.Api.Entities;
 
 public class Order
 {
-    public int Id { get; set; }
+    public long Id { get; set; }
     public string OrderNumber { get; set; } = string.Empty;
     public int UserId { get; set; }
     public OrderStatus OrderStatus { get; set; } = OrderStatus.Pending;

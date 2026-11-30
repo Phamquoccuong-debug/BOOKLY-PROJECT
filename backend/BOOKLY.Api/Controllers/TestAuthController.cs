@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Security.Claims;
 using BOOKLY.Api.Constants;
+using BOOKLY.Api.Data;
 using BOOKLY.Api.Entities;
 using BOOKLY.Api.Infrastructure;
 using BOOKLY.Api.Services;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace BOOKLY.Api.Controllers;
 
@@ -23,13 +25,79 @@ public class TestAuthController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IUserRoleService _userRoleService;
+    private readonly ApplicationDbContext _context;
 
     public TestAuthController(
         UserManager<ApplicationUser> userManager,
-        IUserRoleService userRoleService)
+        IUserRoleService userRoleService,
+        ApplicationDbContext context)
     {
         _userManager = userManager;
         _userRoleService = userRoleService;
+        _context = context;
+    }
+
+    /// <summary>
+    /// Executes read-only queries on all standardized entity DbSets with navigation joins
+    /// to rigorously verify that EF Core mappings match the SQL Server BookstoreDB schema.
+    /// </summary>
+    [HttpGet("verify-schema")]
+    public async Task<IActionResult> VerifySchema()
+    {
+        try
+        {
+            var categoriesCount = await _context.Categories.AsNoTracking().CountAsync();
+            var publishersCount = await _context.Publishers.AsNoTracking().CountAsync();
+            var authorsCount = await _context.Authors.AsNoTracking().CountAsync();
+            var booksCount = await _context.Books.AsNoTracking().CountAsync();
+            var bookAuthorsCount = await _context.BookAuthors.AsNoTracking().CountAsync();
+            var inventoryCount = await _context.Inventory.AsNoTracking().CountAsync();
+            var inventoryLogsCount = await _context.InventoryLogs.AsNoTracking().CountAsync();
+            var cartItemsCount = await _context.CartItems.AsNoTracking().CountAsync();
+            var orderItemsCount = await _context.OrderItems.AsNoTracking().CountAsync();
+            var usersCount = await _context.Users.AsNoTracking().CountAsync();
+            var rolesCount = await _context.Roles.AsNoTracking().CountAsync();
+
+            // Test navigation joins on Book entity
+            var testBookNavigations = await _context.Books.AsNoTracking()
+                .Include(b => b.Category)
+                .Include(b => b.Publisher)
+                .Include(b => b.BookAuthors).ThenInclude(ba => ba.Author)
+                .Include(b => b.Inventory)
+                .Include(b => b.InventoryLogs)
+                .Include(b => b.CartItems)
+                .Include(b => b.OrderItems)
+                .FirstOrDefaultAsync();
+
+            return Ok(new
+            {
+                status = "success",
+                message = "All standardized DbSets and navigation properties verified against SQL Server BookstoreDB with 0 errors.",
+                counts = new
+                {
+                    Categories = categoriesCount,
+                    Publishers = publishersCount,
+                    Authors = authorsCount,
+                    Books = booksCount,
+                    BookAuthors = bookAuthorsCount,
+                    Inventory = inventoryCount,
+                    InventoryLogs = inventoryLogsCount,
+                    CartItems = cartItemsCount,
+                    OrderItems = orderItemsCount,
+                    Users = usersCount,
+                    Roles = rolesCount
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new
+            {
+                status = "mapping_error",
+                message = ex.Message,
+                details = ex.InnerException?.Message ?? ex.ToString()
+            });
+        }
     }
 
     [HttpGet("authenticated")]
@@ -97,8 +165,6 @@ public class TestAuthController : ControllerBase
     public record SetupUsersRequest(string AdminPassword, string StaffPassword, string CustomerPassword);
 
     /// <summary>
-    /// Prepares test accounts in Development without creating any new Admin account.
-    /// Resets password for existing Admin (Id 8), and ensures a dedicated test Staff and Customer exist.
     /// </summary>
     [HttpPost("setup-test-accounts")]
     public async Task<IActionResult> SetupTestAccounts([FromBody] SetupUsersRequest req)

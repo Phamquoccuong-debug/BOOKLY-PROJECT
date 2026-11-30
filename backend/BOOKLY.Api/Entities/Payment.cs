@@ -2,8 +2,8 @@ namespace BOOKLY.Api.Entities;
 
 public class Payment
 {
-    public int Id { get; set; }
-    public int OrderId { get; set; }
+    public long Id { get; set; }
+    public long OrderId { get; set; }
     public string Provider { get; set; } = string.Empty;
     public string? ProviderTransactionId { get; set; }
     public decimal Amount { get; set; }

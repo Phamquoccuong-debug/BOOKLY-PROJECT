@@ -2,10 +2,11 @@ namespace BOOKLY.Api.Entities;
 
 public class CartItem
 {
-    public int Id { get; set; }
-    public int CartId { get; set; }
+    public long Id { get; set; }
+    public long CartId { get; set; }
     public int BookId { get; set; }
-    public int Quantity { get; set; }
+    public int Quantity { get; set; } = 1;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation properties
     public virtual Cart Cart { get; set; } = null!;
