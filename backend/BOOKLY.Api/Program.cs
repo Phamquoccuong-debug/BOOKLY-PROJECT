@@ -21,6 +21,9 @@ builder.Services.AddControllersWithViews(options =>
 // Register User Role Service
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 
+// Register Category Service
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
