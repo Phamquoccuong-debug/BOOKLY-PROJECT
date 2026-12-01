@@ -3,17 +3,20 @@ using BOOKLY.Api.DTOs.Cart;
 using BOOKLY.Api.Entities;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace BOOKLY.Api.Services;
 
 /// <summary>
 /// Service implementation for customer-owned persistent shopping cart operations.
 /// Enforces ownership by authenticated UserId, public catalog eligibility,
-/// live AvailableStock validation, and race-safe Cart/CartItem mutations.
+/// live AvailableStock validation, checked arithmetic, and race-safe Cart/CartItem mutations.
 /// </summary>
 public class CartService : ICartService
 {
     private const string StatusActive = "ACTIVE";
+    private const string CartUniqueConstraint = "UQ_Carts_UserId";
+    private const string CartItemUniqueConstraint = "UQ_CartItems_Cart_Book";
 
     private readonly ApplicationDbContext _context;
 
@@ -36,36 +39,69 @@ public class CartService : ICartService
         if (!cartId.HasValue)
             return new CartDto();
 
-        var items = await _context.CartItems
+        var rawItems = await _context.CartItems
             .AsNoTracking()
             .Where(ci => ci.CartId == cartId.Value)
             .OrderBy(ci => ci.CreatedAt)
             .ThenBy(ci => ci.Id)
-            .Select(ci => new CartItemDto
+            .Select(ci => new
             {
-                BookId = ci.BookId,
-                Title = ci.Book.Title,
-                ISBN = ci.Book.ISBN,
-                CoverImageUrl = ci.Book.CoverImageUrl,
+                ci.BookId,
+                ci.Book.Title,
+                ci.Book.ISBN,
+                ci.Book.CoverImageUrl,
                 UnitPrice = ci.Book.Price,
-                Quantity = ci.Quantity,
-                LineTotal = ci.Book.Price * ci.Quantity,
+                ci.Quantity,
                 AvailableStock = (ci.Book.Inventory != null && ci.Book.Inventory.QuantityOnHand > ci.Book.Inventory.QuantityReserved)
                     ? ci.Book.Inventory.QuantityOnHand - ci.Book.Inventory.QuantityReserved
                     : 0,
                 BookStatus = ci.Book.Status,
-                IsAvailable = ci.Book.Status == StatusActive &&
-                              ci.Book.Category.IsActive &&
-                              ci.Book.Inventory != null &&
-                              (ci.Book.Inventory.QuantityOnHand - ci.Book.Inventory.QuantityReserved) >= ci.Quantity
+                CategoryIsActive = ci.Book.Category.IsActive,
+                HasInventory = ci.Book.Inventory != null
             })
             .ToListAsync(cancellationToken);
+
+        var items = new List<CartItemDto>(rawItems.Count);
+        var totalQuantity = 0;
+        long subtotal = 0;
+
+        foreach (var row in rawItems)
+        {
+            long lineTotal;
+            try
+            {
+                lineTotal = checked(row.UnitPrice * row.Quantity);
+                subtotal = checked(subtotal + lineTotal);
+                totalQuantity = checked(totalQuantity + row.Quantity);
+            }
+            catch (OverflowException)
+            {
+                throw new CartValidationException("Giá trị giỏ hàng vượt quá giới hạn tính toán cho phép.");
+            }
+
+            items.Add(new CartItemDto
+            {
+                BookId = row.BookId,
+                Title = row.Title,
+                ISBN = row.ISBN,
+                CoverImageUrl = row.CoverImageUrl,
+                UnitPrice = row.UnitPrice,
+                Quantity = row.Quantity,
+                LineTotal = lineTotal,
+                AvailableStock = row.AvailableStock,
+                BookStatus = row.BookStatus,
+                IsAvailable = row.BookStatus == StatusActive &&
+                              row.CategoryIsActive &&
+                              row.HasInventory &&
+                              row.AvailableStock >= row.Quantity
+            });
+        }
 
         return new CartDto
         {
             Items = items,
-            TotalQuantity = items.Sum(i => i.Quantity),
-            Subtotal = items.Sum(i => i.LineTotal)
+            TotalQuantity = totalQuantity,
+            Subtotal = subtotal
         };
     }
 
@@ -83,18 +119,31 @@ public class CartService : ICartService
         if (dto.BookId <= 0)
             throw new CartValidationException("BookId phải là số nguyên dương.");
 
-        if (dto.Quantity <= 0)
-            throw new CartValidationException("Số lượng phải là số nguyên dương.");
+        if (dto.Quantity < 1 || dto.Quantity > ICartService.MaxQuantityPerCartItem)
+        {
+            throw new CartValidationException(
+                $"Số lượng mỗi sản phẩm trong giỏ phải từ 1 đến {ICartService.MaxQuantityPerCartItem}.");
+        }
 
-        var availableStock = await ValidateSellableBookAndGetStockAsync(dto.BookId, cancellationToken);
-        if (availableStock < dto.Quantity)
+        var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(dto.BookId, cancellationToken);
+        var maxSafeQtyForPrice = GetMaxSafeQuantityForPrice(bookSnap.UnitPrice);
+        if (dto.Quantity > maxSafeQtyForPrice)
+        {
+            throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
+        }
+
+        if (bookSnap.AvailableStock < dto.Quantity)
         {
             throw new CartConflictException(
-                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({availableStock}).");
+                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
         }
 
         var now = DateTime.UtcNow;
         var cartId = await GetOrCreateCartIdAsync(userId, now, cancellationToken);
+        var maxLimitExistingQty = ICartService.MaxQuantityPerCartItem - dto.Quantity;
+        var maxPriceExistingQty = maxSafeQtyForPrice - dto.Quantity;
+        var maxEffectiveExistingQty = Math.Min(maxLimitExistingQty, maxPriceExistingQty);
+        var maxStockExistingQty = bookSnap.AvailableStock - dto.Quantity;
 
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -103,7 +152,8 @@ public class CartService : ICartService
                 .Where(ci =>
                     ci.CartId == cartId &&
                     ci.BookId == dto.BookId &&
-                    ci.Quantity <= availableStock - dto.Quantity)
+                    ci.Quantity <= maxEffectiveExistingQty &&
+                    ci.Quantity <= maxStockExistingQty)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(ci => ci.Quantity, ci => ci.Quantity + dto.Quantity), cancellationToken);
 
@@ -117,9 +167,12 @@ public class CartService : ICartService
 
                 if (existingQty.HasValue)
                 {
-                    await transaction.RollbackAsync(cancellationToken);
-                    throw new CartConflictException(
-                        $"Tổng số lượng trong giỏ ({existingQty.Value} + {dto.Quantity}) vượt quá tồn kho khả dụng ({availableStock}).");
+                    ThrowAddLimitOrConflictException(
+                        existingQty.Value,
+                        dto.Quantity,
+                        maxLimitExistingQty,
+                        maxPriceExistingQty,
+                        bookSnap.AvailableStock);
                 }
 
                 var newItem = new CartItem
@@ -135,24 +188,50 @@ public class CartService : ICartService
                 {
                     await _context.SaveChangesAsync(cancellationToken);
                 }
-                catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+                catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, CartItemUniqueConstraint))
                 {
                     _context.Entry(newItem).State = EntityState.Detached;
 
-                    var latestStock = await ValidateSellableBookAndGetStockAsync(dto.BookId, cancellationToken);
+                    var latestSnap = await ValidateSellableBookAndGetSnapshotAsync(dto.BookId, cancellationToken);
+                    var latestMaxSafeQtyForPrice = GetMaxSafeQuantityForPrice(latestSnap.UnitPrice);
+                    if (dto.Quantity > latestMaxSafeQtyForPrice)
+                    {
+                        throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
+                    }
+
+                    var latestMaxPriceExistingQty = latestMaxSafeQtyForPrice - dto.Quantity;
+                    var latestMaxEffectiveExistingQty = Math.Min(maxLimitExistingQty, latestMaxPriceExistingQty);
+                    var latestMaxStockExistingQty = latestSnap.AvailableStock - dto.Quantity;
+
                     var retryUpdated = await _context.CartItems
                         .Where(ci =>
                             ci.CartId == cartId &&
                             ci.BookId == dto.BookId &&
-                            ci.Quantity <= latestStock - dto.Quantity)
+                            ci.Quantity <= latestMaxEffectiveExistingQty &&
+                            ci.Quantity <= latestMaxStockExistingQty)
                         .ExecuteUpdateAsync(setters => setters
                             .SetProperty(ci => ci.Quantity, ci => ci.Quantity + dto.Quantity), cancellationToken);
 
                     if (retryUpdated == 0)
                     {
-                        await transaction.RollbackAsync(cancellationToken);
+                        var concurrentQty = await _context.CartItems
+                            .AsNoTracking()
+                            .Where(ci => ci.CartId == cartId && ci.BookId == dto.BookId)
+                            .Select(ci => (int?)ci.Quantity)
+                            .FirstOrDefaultAsync(cancellationToken);
+
+                        if (concurrentQty.HasValue)
+                        {
+                            ThrowAddLimitOrConflictException(
+                                concurrentQty.Value,
+                                dto.Quantity,
+                                maxLimitExistingQty,
+                                latestMaxPriceExistingQty,
+                                latestSnap.AvailableStock);
+                        }
+
                         throw new CartConflictException(
-                            $"Số lượng yêu cầu vượt quá tồn kho khả dụng ({latestStock}).");
+                            $"Số lượng yêu cầu vượt quá tồn kho khả dụng ({latestSnap.AvailableStock}).");
                     }
                 }
             }
@@ -162,7 +241,7 @@ public class CartService : ICartService
         }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await SafeRollbackAsync(transaction);
             throw;
         }
 
@@ -184,8 +263,11 @@ public class CartService : ICartService
         if (dto == null)
             throw new CartValidationException("Dữ liệu cập nhật giỏ hàng không được để trống.");
 
-        if (dto.Quantity <= 0)
-            throw new CartValidationException("Số lượng phải là số nguyên dương.");
+        if (dto.Quantity < 1 || dto.Quantity > ICartService.MaxQuantityPerCartItem)
+        {
+            throw new CartValidationException(
+                $"Số lượng mỗi sản phẩm trong giỏ phải từ 1 đến {ICartService.MaxQuantityPerCartItem}.");
+        }
 
         var cartId = await _context.Carts
             .AsNoTracking()
@@ -196,11 +278,13 @@ public class CartService : ICartService
         if (!cartId.HasValue)
             throw new CartNotFoundException("Không tìm thấy sản phẩm trong giỏ hàng.");
 
-        var availableStock = await ValidateSellableBookAndGetStockAsync(bookId, cancellationToken);
-        if (dto.Quantity > availableStock)
+        var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(bookId, cancellationToken);
+        EnsureLineTotalDoesNotOverflow(bookSnap.UnitPrice, dto.Quantity);
+
+        if (dto.Quantity > bookSnap.AvailableStock)
         {
             throw new CartConflictException(
-                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({availableStock}).");
+                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
         }
 
         var now = DateTime.UtcNow;
@@ -214,17 +298,14 @@ public class CartService : ICartService
                     .SetProperty(ci => ci.Quantity, dto.Quantity), cancellationToken);
 
             if (rowsAffected == 0)
-            {
-                await transaction.RollbackAsync(cancellationToken);
                 throw new CartNotFoundException($"Không tìm thấy sách ID {bookId} trong giỏ hàng.");
-            }
 
             await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await SafeRollbackAsync(transaction);
             throw;
         }
 
@@ -261,17 +342,14 @@ public class CartService : ICartService
                 .ExecuteDeleteAsync(cancellationToken);
 
             if (rowsDeleted == 0)
-            {
-                await transaction.RollbackAsync(cancellationToken);
                 throw new CartNotFoundException($"Không tìm thấy sách ID {bookId} trong giỏ hàng.");
-            }
 
             await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await SafeRollbackAsync(transaction);
             throw;
         }
 
@@ -306,7 +384,7 @@ public class CartService : ICartService
         }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await SafeRollbackAsync(transaction);
             throw;
         }
 
@@ -315,7 +393,9 @@ public class CartService : ICartService
 
     // ── Private Helpers ─────────────────────────────────────────────────────
 
-    private async Task<int> ValidateSellableBookAndGetStockAsync(
+    private sealed record BookStockSnapshot(long UnitPrice, int AvailableStock);
+
+    private async Task<BookStockSnapshot> ValidateSellableBookAndGetSnapshotAsync(
         int bookId,
         CancellationToken cancellationToken)
     {
@@ -326,6 +406,7 @@ public class CartService : ICartService
             {
                 b.Status,
                 CategoryIsActive = b.Category.IsActive,
+                b.Price,
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0
@@ -336,11 +417,51 @@ public class CartService : ICartService
             throw new CartNotFoundException($"Không tìm thấy sách với ID {bookId}.");
 
         if (!string.Equals(bookInfo.Status, StatusActive, StringComparison.Ordinal) || !bookInfo.CategoryIsActive)
-        {
             throw new CartValidationException("Sách này hiện không còn khả dụng để mua.");
+
+        return new BookStockSnapshot(bookInfo.Price, bookInfo.AvailableStock);
+    }
+
+    private static int GetMaxSafeQuantityForPrice(long unitPrice)
+    {
+        if (unitPrice <= 0)
+            return ICartService.MaxQuantityPerCartItem;
+
+        return (int)Math.Max(0, Math.Min(ICartService.MaxQuantityPerCartItem, long.MaxValue / unitPrice));
+    }
+
+    private static void ThrowAddLimitOrConflictException(
+        int existingQty,
+        int addQty,
+        int maxLimitExistingQty,
+        int maxPriceExistingQty,
+        int availableStock)
+    {
+        if (existingQty > maxLimitExistingQty)
+        {
+            throw new CartValidationException(
+                $"Tổng số lượng cho một đầu sách trong giỏ không được vượt quá {ICartService.MaxQuantityPerCartItem}.");
         }
 
-        return bookInfo.AvailableStock;
+        if (existingQty > maxPriceExistingQty)
+        {
+            throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
+        }
+
+        throw new CartConflictException(
+            $"Tổng số lượng trong giỏ ({existingQty} + {addQty}) vượt quá tồn kho khả dụng ({availableStock}).");
+    }
+
+    private static void EnsureLineTotalDoesNotOverflow(long unitPrice, int quantity)
+    {
+        try
+        {
+            _ = checked(unitPrice * quantity);
+        }
+        catch (OverflowException)
+        {
+            throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
+        }
     }
 
     private async Task<long> GetOrCreateCartIdAsync(
@@ -370,7 +491,7 @@ public class CartService : ICartService
             await _context.SaveChangesAsync(cancellationToken);
             return cart.Id;
         }
-        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, CartUniqueConstraint))
         {
             _context.Entry(cart).State = EntityState.Detached;
 
@@ -398,9 +519,22 @@ public class CartService : ICartService
                 .SetProperty(c => c.UpdatedAt, now), cancellationToken);
     }
 
-    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    private static async Task SafeRollbackAsync(IDbContextTransaction transaction)
+    {
+        try
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // Preserve the original exception that triggered the rollback.
+        }
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex, string expectedConstraintName)
     {
         return ex.InnerException is SqlException sqlEx &&
-               (sqlEx.Number == 2601 || sqlEx.Number == 2627);
+               (sqlEx.Number == 2601 || sqlEx.Number == 2627) &&
+               sqlEx.Message.Contains(expectedConstraintName, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,93 +1,271 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react'
-import { SAMPLE_BOOKS } from '../pages/Books/data/booksData'
-import { CartContext } from './cartTypes'
-import type { CartItem } from './cartTypes'
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { useAuth } from './useAuth'
+import {
+  addCartItem,
+  clearCart as clearCartApi,
+  getCart,
+  removeCartItem,
+  updateCartItem,
+} from '../services/cartService'
+import { CartContext, type CartActionResult } from './cartTypes'
+import type { Cart } from '../types/cart'
 
-// ─── Constants ───────────────────────────────────────────────────────────────
-
-const STORAGE_KEY = 'bookly_cart'
-const VALID_IDS = new Set(SAMPLE_BOOKS.map((b) => b.id))
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function loadFromStorage(): CartItem[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (item): item is CartItem =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as CartItem).bookId === 'string' &&
-        typeof (item as CartItem).quantity === 'number' &&
-        VALID_IDS.has((item as CartItem).bookId) &&
-        (item as CartItem).quantity > 0,
-    )
-  } catch {
-    return []
-  }
+const EMPTY_CART: Cart = {
+  items: [],
+  totalQuantity: 0,
+  subtotal: 0,
 }
-
-function saveToStorage(items: CartItem[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
-}
-
-// ─── Provider ────────────────────────────────────────────────────────────────
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>(loadFromStorage)
+  const { user, status: authStatus } = useAuth()
+  const isCustomer = authStatus === 'authenticated' && user?.role === 'Customer'
+  const customerId = isCustomer ? user.userId : null
+
+  const [cart, setCart] = useState<Cart>(EMPTY_CART)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingBookIds, setPendingBookIds] = useState<number[]>([])
+  const [clearing, setClearing] = useState(false)
+
+  const isMountedRef = useRef(true)
+  const fetchIdRef = useRef(0)
+  const pendingBookIdsRef = useRef<Set<number>>(new Set())
+  const clearingRef = useRef(false)
 
   useEffect(() => {
-    saveToStorage(items)
-  }, [items])
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
-  const addToCart = useCallback((bookId: string) => {
-    if (!VALID_IDS.has(bookId)) return
-    setItems((prev) => {
-      const existing = prev.find((i) => i.bookId === bookId)
-      if (existing) {
-        return prev.map((i) =>
-          i.bookId === bookId ? { ...i, quantity: i.quantity + 1 } : i,
-        )
+  const refreshCart = useCallback(async () => {
+    if (!isCustomer) {
+      if (isMountedRef.current) {
+        setCart(EMPTY_CART)
+        setLoading(false)
+        setError(null)
       }
-      return [...prev, { bookId, quantity: 1 }]
-    })
-  }, [])
+      return
+    }
 
-  const removeFromCart = useCallback((bookId: string) => {
-    setItems((prev) => prev.filter((i) => i.bookId !== bookId))
-  }, [])
+    const reqId = ++fetchIdRef.current
+    if (isMountedRef.current) {
+      setLoading(true)
+      setError(null)
+    }
 
-  const updateQuantity = useCallback((bookId: string, quantity: number) => {
-    if (quantity < 1) return
-    setItems((prev) =>
-      prev.map((i) => (i.bookId === bookId ? { ...i, quantity } : i)),
-    )
-  }, [])
+    const res = await getCart()
+    if (!isMountedRef.current || reqId !== fetchIdRef.current) return
 
-  const clearCart = useCallback(() => {
-    setItems([])
-  }, [])
+    if (res.ok) {
+      setCart(res.data)
+      setError(null)
+    } else if (res.code === 'unauthorized' || res.code === 'forbidden') {
+      setCart(EMPTY_CART)
+      setError(null)
+    } else {
+      setError(res.message)
+    }
+    setLoading(false)
+  }, [isCustomer])
 
-  const totalQuantity = items.reduce((sum, i) => sum + i.quantity, 0)
+  useEffect(() => {
+    if (customerId === null) {
+      fetchIdRef.current++
+      pendingBookIdsRef.current.clear()
+      clearingRef.current = false
+      return
+    }
 
-  const subtotal = items.reduce((sum, i) => {
-    const book = SAMPLE_BOOKS.find((b) => b.id === i.bookId)
-    return sum + (book ? book.price * i.quantity : 0)
-  }, 0)
+    let cancelled = false
+    const reqId = ++fetchIdRef.current
+    void (async () => {
+      const res = await getCart()
+      if (cancelled || !isMountedRef.current || reqId !== fetchIdRef.current) return
+      if (res.ok) {
+        setCart(res.data)
+        setError(null)
+      } else if (res.code === 'unauthorized' || res.code === 'forbidden') {
+        setCart(EMPTY_CART)
+        setError(null)
+      } else {
+        setError(res.message)
+      }
+      setLoading(false)
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [customerId])
+
+  const markBookPending = (bookId: number, active: boolean) => {
+    if (active) {
+      pendingBookIdsRef.current.add(bookId)
+    } else {
+      pendingBookIdsRef.current.delete(bookId)
+    }
+    if (isMountedRef.current) {
+      setPendingBookIds(Array.from(pendingBookIdsRef.current))
+    }
+  }
+
+  const addToCart = useCallback(
+    async (bookId: number, quantity = 1): Promise<CartActionResult> => {
+      if (!isCustomer) {
+        return {
+          ok: false,
+          code: 'unauthorized',
+          message: 'Vui lòng đăng nhập bằng tài khoản khách hàng để thêm vào giỏ.',
+        }
+      }
+      if (pendingBookIdsRef.current.has(bookId)) {
+        return { ok: false, message: 'Đang xử lý thao tác trước đó...' }
+      }
+
+      markBookPending(bookId, true)
+      try {
+        const res = await addCartItem({ bookId, quantity })
+        if (!isMountedRef.current) return { ok: res.ok }
+
+        if (res.ok) {
+          setCart(res.data)
+          setError(null)
+          return { ok: true }
+        }
+
+        if (res.code === 'cart_conflict') {
+          await refreshCart()
+        }
+        return { ok: false, code: res.code, message: res.message }
+      } finally {
+        markBookPending(bookId, false)
+      }
+    },
+    [isCustomer, refreshCart],
+  )
+
+  const updateQuantity = useCallback(
+    async (bookId: number, quantity: number): Promise<CartActionResult> => {
+      if (!isCustomer) {
+        return {
+          ok: false,
+          code: 'unauthorized',
+          message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
+        }
+      }
+      if (pendingBookIdsRef.current.has(bookId)) {
+        return { ok: false, message: 'Đang cập nhật số lượng...' }
+      }
+
+      markBookPending(bookId, true)
+      try {
+        const res = await updateCartItem(bookId, { quantity })
+        if (!isMountedRef.current) return { ok: res.ok }
+
+        if (res.ok) {
+          setCart(res.data)
+          setError(null)
+          return { ok: true }
+        }
+
+        if (res.code === 'cart_conflict' || res.code === 'not_found') {
+          await refreshCart()
+        }
+        return { ok: false, code: res.code, message: res.message }
+      } finally {
+        markBookPending(bookId, false)
+      }
+    },
+    [isCustomer, refreshCart],
+  )
+
+  const removeFromCart = useCallback(
+    async (bookId: number): Promise<CartActionResult> => {
+      if (!isCustomer) {
+        return {
+          ok: false,
+          code: 'unauthorized',
+          message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
+        }
+      }
+      if (pendingBookIdsRef.current.has(bookId)) {
+        return { ok: false, message: 'Đang xóa sản phẩm...' }
+      }
+
+      markBookPending(bookId, true)
+      try {
+        const res = await removeCartItem(bookId)
+        if (!isMountedRef.current) return { ok: res.ok }
+
+        if (res.ok) {
+          setCart(res.data)
+          setError(null)
+          return { ok: true }
+        }
+
+        if (res.code === 'not_found') {
+          await refreshCart()
+        }
+        return { ok: false, code: res.code, message: res.message }
+      } finally {
+        markBookPending(bookId, false)
+      }
+    },
+    [isCustomer, refreshCart],
+  )
+
+  const clearCart = useCallback(async (): Promise<CartActionResult> => {
+    if (!isCustomer) {
+      return {
+        ok: false,
+        code: 'unauthorized',
+        message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
+      }
+    }
+    if (clearingRef.current) {
+      return { ok: false, message: 'Đang xóa giỏ hàng...' }
+    }
+
+    clearingRef.current = true
+    if (isMountedRef.current) setClearing(true)
+    try {
+      const res = await clearCartApi()
+      if (!isMountedRef.current) return { ok: res.ok }
+
+      if (res.ok) {
+        setCart(res.data)
+        setError(null)
+        return { ok: true }
+      }
+
+      return { ok: false, code: res.code, message: res.message }
+    } finally {
+      clearingRef.current = false
+      if (isMountedRef.current) setClearing(false)
+    }
+  }, [isCustomer])
+
+  const visibleCart = isCustomer ? cart : EMPTY_CART
+  const visibleLoading = isCustomer ? loading : false
+  const visibleError = isCustomer ? error : null
 
   return (
     <CartContext.Provider
       value={{
-        items,
+        items: visibleCart.items,
+        totalQuantity: visibleCart.totalQuantity,
+        subtotal: visibleCart.subtotal,
+        loading: visibleLoading,
+        error: visibleError,
+        pendingBookIds,
+        clearing,
+        refreshCart,
         addToCart,
-        removeFromCart,
         updateQuantity,
+        removeFromCart,
         clearCart,
-        totalQuantity,
-        subtotal,
       }}
     >
       {children}

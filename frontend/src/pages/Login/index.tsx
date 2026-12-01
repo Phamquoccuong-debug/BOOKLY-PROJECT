@@ -27,6 +27,20 @@ function validate(email: string, password: string): LoginErrors {
   return errors
 }
 
+function getSafeRedirectHash(): string {
+  const hash = window.location.hash
+  const queryIndex = hash.indexOf('?')
+  if (queryIndex === -1) return '#/discover'
+
+  const rawRedirect = new URLSearchParams(hash.slice(queryIndex + 1)).get('redirect')?.trim()
+  if (!rawRedirect) return '#/discover'
+
+  if (/^#\/[a-zA-Z0-9\-_/?=&%]*$/.test(rawRedirect) && !rawRedirect.startsWith('#//')) {
+    return rawRedirect
+  }
+  return '#/discover'
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function LoginPage() {
@@ -43,7 +57,7 @@ export function LoginPage() {
     let timer: ReturnType<typeof setTimeout> | undefined
     if (redirecting) {
       timer = setTimeout(() => {
-        window.location.hash = '#/discover'
+        window.location.hash = getSafeRedirectHash()
       }, 1200)
     }
     return () => {

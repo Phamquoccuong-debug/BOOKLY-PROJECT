@@ -71,8 +71,13 @@ function parseHashRoute(hashString: string): AppRoute {
     return { name: 'cart' }
   }
 
-  // Match #login or #/login
-  if (hash === '#login' || hash === '#/login') {
+  // Match #login, #/login, or #/login?redirect=...
+  if (
+    hash === '#login' ||
+    hash === '#/login' ||
+    hash.startsWith('#login?') ||
+    hash.startsWith('#/login?')
+  ) {
     return { name: 'login' }
   }
 

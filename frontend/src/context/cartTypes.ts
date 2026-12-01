@@ -1,22 +1,25 @@
 import { createContext } from 'react'
+import type { CartItem, CartServiceErrorCode } from '../types/cart'
 
-// ─── Types (inlined to avoid circular imports) ────────────────────────────────
-
-export interface CartItem {
-  bookId: string
-  quantity: number
+export interface CartActionResult {
+  ok: boolean
+  message?: string
+  code?: CartServiceErrorCode
 }
 
 export interface CartContextValue {
   items: CartItem[]
-  addToCart: (bookId: string) => void
-  removeFromCart: (bookId: string) => void
-  updateQuantity: (bookId: string, quantity: number) => void
-  clearCart: () => void
   totalQuantity: number
   subtotal: number
+  loading: boolean
+  error: string | null
+  pendingBookIds: number[]
+  clearing: boolean
+  refreshCart: () => Promise<void>
+  addToCart: (bookId: number, quantity?: number) => Promise<CartActionResult>
+  updateQuantity: (bookId: number, quantity: number) => Promise<CartActionResult>
+  removeFromCart: (bookId: number) => Promise<CartActionResult>
+  clearCart: () => Promise<CartActionResult>
 }
-
-// ─── Context ──────────────────────────────────────────────────────────────────
 
 export const CartContext = createContext<CartContextValue | null>(null)

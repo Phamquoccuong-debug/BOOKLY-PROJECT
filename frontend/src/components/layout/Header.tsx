@@ -238,32 +238,34 @@ export function Header() {
               </a>
             )}
 
-            {/* Nút Giỏ hàng kèm Badge số lượng */}
-            <a
-              href="#/cart"
-              className="relative p-2 text-[#25272B] hover:text-[#3457E5] rounded-full hover:bg-white/80 transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#3457E5]/40"
-              aria-label={`Giỏ hàng${cartItemCount > 0 ? ` với ${cartItemCount} sản phẩm` : ' (trống)'}`}
-            >
-              <svg
-                className="w-6 h-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            {/* Nút Giỏ hàng kèm Badge số lượng (chỉ hiển thị cho Customer đã đăng nhập) */}
+            {authStatus === 'authenticated' && user?.role === 'Customer' && (
+              <a
+                href="#/cart"
+                className="relative p-2 text-[#25272B] hover:text-[#3457E5] rounded-full hover:bg-white/80 transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#3457E5]/40"
+                aria-label={`Giỏ hàng${cartItemCount > 0 ? ` với ${cartItemCount} sản phẩm` : ' (trống)'}`}
               >
-                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-2Z" />
-                <path d="M3 6h18" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-              {cartItemCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-[#F4775B] text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-xs">
-                  {cartItemCount}
-                </span>
-              )}
-            </a>
+                <svg
+                  className="w-6 h-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-2Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 bg-[#F4775B] text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-xs">
+                    {cartItemCount}
+                  </span>
+                )}
+              </a>
+            )}
 
             {/* Nút mở menu Mobile */}
             <button

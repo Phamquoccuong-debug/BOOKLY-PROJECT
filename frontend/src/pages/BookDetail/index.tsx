@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useAuth } from '../../context/useAuth'
+import { useCart } from '../../context/useCart'
 import { formatPriceVnd, getPublicBookById } from '../../services/bookService'
+import { MAX_CART_ITEM_QUANTITY } from '../../types/cart'
 import type { BookDetail } from '../../types/book'
 
 interface BookDetailProps {
@@ -7,6 +10,9 @@ interface BookDetailProps {
 }
 
 export function BookDetailPage({ bookId }: BookDetailProps) {
+  const { user, status: authStatus } = useAuth()
+  const { addToCart, pendingBookIds } = useCart()
+
   const numericId = Number(bookId)
   const isValidNumericId = Number.isInteger(numericId) && numericId > 0
 
@@ -14,6 +20,8 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
   const [loading, setLoading] = useState<boolean>(isValidNumericId)
   const [notFound, setNotFound] = useState<boolean>(!isValidNumericId)
   const [error, setError] = useState<string | null>(null)
+  const [addQuantity, setAddQuantity] = useState<number>(1)
+  const [cartFeedback, setCartFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
   const loadBook = useCallback(async () => {
     if (!isValidNumericId) {
@@ -196,7 +204,37 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
       ? book.authors.map((a) => a.name).join(', ')
       : 'Đang cập nhật tác giả'
   const isOutOfStock = book.availableStock <= 0
+  const isStaffOrAdmin =
+    authStatus === 'authenticated' && (user?.role === 'Staff' || user?.role === 'Admin')
+  const isCustomer = authStatus === 'authenticated' && user?.role === 'Customer'
+  const isAdding = pendingBookIds.includes(book.id)
+  const maxSelectableQty = Math.max(1, Math.min(book.availableStock, MAX_CART_ITEM_QUANTITY))
   const categoryHref = `#/books?category=${encodeURIComponent(book.categorySlug)}`
+
+  const handleAddToCart = async () => {
+    if (isOutOfStock || isAdding || isStaffOrAdmin) return
+    setCartFeedback(null)
+
+    if (!isCustomer) {
+      const returnHash = `#/books/${book.id}`
+      window.location.hash = `#/login?redirect=${encodeURIComponent(returnHash)}`
+      return
+    }
+
+    const safeQty = Math.min(Math.max(1, Math.trunc(addQuantity)), maxSelectableQty)
+    const result = await addToCart(book.id, safeQty)
+    if (result.ok) {
+      setCartFeedback({
+        type: 'success',
+        message: `Đã thêm ${safeQty} cuốn "${book.title}" vào giỏ hàng.`,
+      })
+    } else {
+      setCartFeedback({
+        type: 'error',
+        message: result.message || 'Không thể thêm sách vào giỏ hàng.',
+      })
+    }
+  }
 
   return (
     <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14 md:py-18">
@@ -363,11 +401,91 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
               </p>
             </div>
 
+            {/* Add to Cart & Navigation Actions */}
+            {!isStaffOrAdmin && (
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  {isCustomer && !isOutOfStock && (
+                    <div className="inline-flex items-center border border-[#E8DFC9] rounded-xl bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setAddQuantity((q) => Math.max(1, q - 1))}
+                        disabled={addQuantity <= 1 || isAdding}
+                        aria-label="Giảm số lượng"
+                        className="w-10 h-11 flex items-center justify-center text-[#25272B] hover:bg-[#FFF8EF] disabled:opacity-35 cursor-pointer font-bold text-lg"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={maxSelectableQty}
+                        value={addQuantity}
+                        onChange={(e) => {
+                          const val = Number(e.target.value)
+                          if (Number.isInteger(val) && val >= 1) {
+                            setAddQuantity(Math.min(val, maxSelectableQty))
+                          }
+                        }}
+                        disabled={isAdding}
+                        aria-label="Số lượng muốn mua"
+                        className="w-14 h-11 text-center text-sm font-bold text-[#25272B] focus:outline-hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAddQuantity((q) => Math.min(maxSelectableQty, q + 1))}
+                        disabled={addQuantity >= maxSelectableQty || isAdding}
+                        aria-label="Tăng số lượng"
+                        className="w-10 h-11 flex items-center justify-center text-[#25272B] hover:bg-[#FFF8EF] disabled:opacity-35 cursor-pointer font-bold text-lg"
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleAddToCart()}
+                    disabled={isOutOfStock || isAdding}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isAdding
+                      ? 'Đang thêm...'
+                      : isOutOfStock
+                        ? 'Tạm hết hàng'
+                        : 'Thêm vào giỏ hàng'}
+                  </button>
+
+                  {isCustomer && (
+                    <a
+                      href="#/cart"
+                      className="inline-flex items-center justify-center px-5 py-3.5 rounded-2xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-[#25272B] text-sm font-semibold transition-colors"
+                    >
+                      Xem giỏ hàng
+                    </a>
+                  )}
+                </div>
+
+                {cartFeedback && (
+                  <div
+                    role="status"
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+                      cartFeedback.type === 'success'
+                        ? 'bg-[#B9DDCC]/35 border-[#2D6A4F]/30 text-[#1B4332]'
+                        : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
+                    }`}
+                  >
+                    {cartFeedback.message}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Navigation Actions */}
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <a
                 href="#/books"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold shadow-xs transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-[#25272B] text-sm font-bold transition-colors"
               >
                 <span>Khám phá thêm sách khác</span>
               </a>

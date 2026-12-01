@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { useAuth } from '../../../context/useAuth'
+import { useCart } from '../../../context/useCart'
 import { formatPriceVnd } from '../../../services/bookService'
 import type { BookListItem } from '../../../types/book'
 
@@ -13,11 +16,36 @@ const COVER_PALETTE = [
 ] as const
 
 export function BookCard({ book }: BookCardProps) {
+  const { user, status: authStatus } = useAuth()
+  const { addToCart, pendingBookIds } = useCart()
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+
   const detailHref = `#/books/${book.id}`
   const palette = COVER_PALETTE[book.id % COVER_PALETTE.length]
   const authorsText =
     book.authors.length > 0 ? book.authors.join(', ') : 'Đang cập nhật tác giả'
   const isOutOfStock = book.availableStock <= 0
+  const isStaffOrAdmin =
+    authStatus === 'authenticated' && (user?.role === 'Staff' || user?.role === 'Admin')
+  const isCustomer = authStatus === 'authenticated' && user?.role === 'Customer'
+  const isAdding = pendingBookIds.includes(book.id)
+
+  const handleQuickAdd = async () => {
+    if (isOutOfStock || isAdding || isStaffOrAdmin) return
+    setFeedback(null)
+
+    if (!isCustomer) {
+      window.location.hash = `#/login?redirect=${encodeURIComponent(detailHref)}`
+      return
+    }
+
+    const res = await addToCart(book.id, 1)
+    if (res.ok) {
+      setFeedback({ type: 'success', message: 'Đã thêm vào giỏ' })
+    } else {
+      setFeedback({ type: 'error', message: res.message || 'Không thể thêm' })
+    }
+  }
 
   return (
     <article className="group bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:border-[#3457E5]/35 hover:shadow-xs">
@@ -103,17 +131,42 @@ export function BookCard({ book }: BookCardProps) {
       </div>
 
       {/* Price & Action Button */}
-      <div className="pt-4 mt-3 border-t border-[#E8DFC9]/60 flex items-center justify-between gap-2">
-        <span className="text-base sm:text-lg font-black text-[#25272B]">
-          {formatPriceVnd(book.price)}
-        </span>
+      <div className="pt-4 mt-3 border-t border-[#E8DFC9]/60 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-base sm:text-lg font-black text-[#25272B]">
+            {formatPriceVnd(book.price)}
+          </span>
 
-        <a
-          href={detailHref}
-          className="px-3 py-1.5 rounded-xl border border-[#E8DFC9] hover:border-[#3457E5] bg-white text-[#25272B] text-xs font-semibold hover:text-[#3457E5] transition-colors shrink-0"
-        >
-          Chi tiết
-        </a>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isStaffOrAdmin && (
+              <button
+                type="button"
+                onClick={() => void handleQuickAdd()}
+                disabled={isOutOfStock || isAdding}
+                className="px-2.5 py-1.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isAdding ? 'Đang thêm...' : isOutOfStock ? 'Hết hàng' : '+ Giỏ'}
+              </button>
+            )}
+            <a
+              href={detailHref}
+              className="px-2.5 py-1.5 rounded-xl border border-[#E8DFC9] hover:border-[#3457E5] bg-white text-[#25272B] text-xs font-semibold hover:text-[#3457E5] transition-colors"
+            >
+              Chi tiết
+            </a>
+          </div>
+        </div>
+
+        {feedback && (
+          <p
+            role="status"
+            className={`text-[11px] font-semibold ${
+              feedback.type === 'success' ? 'text-[#1B4332]' : 'text-[#C0421F]'
+            }`}
+          >
+            {feedback.message}
+          </p>
+        )}
       </div>
     </article>
   )

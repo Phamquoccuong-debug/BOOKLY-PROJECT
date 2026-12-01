@@ -7,6 +7,8 @@ namespace BOOKLY.Api.Services;
 /// </summary>
 public interface ICartService
 {
+    public const int MaxQuantityPerCartItem = 999;
+
     Task<CartDto> GetCartAsync(int userId, CancellationToken cancellationToken = default);
 
     Task<CartDto> AddItemAsync(
