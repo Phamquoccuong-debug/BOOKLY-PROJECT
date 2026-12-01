@@ -30,6 +30,9 @@ builder.Services.AddScoped<IBookService, BookService>();
 // Register Inventory Service
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 
+// Register Cart Service
+builder.Services.AddScoped<ICartService, CartService>();
+
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
