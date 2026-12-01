@@ -1,29 +1,140 @@
-import { useMemo, useState } from 'react'
-import { SAMPLE_BOOKS } from '../Books/data/booksData'
-import { useCart } from '../../context/useCart'
+import { useState, useEffect, useCallback } from 'react'
+import { formatPriceVnd, getPublicBookById } from '../../services/bookService'
+import type { BookDetail } from '../../types/book'
 
 interface BookDetailProps {
   bookId: string
 }
 
 export function BookDetailPage({ bookId }: BookDetailProps) {
-  // Find selected book by stable unique id
-  const book = useMemo(() => {
-    return SAMPLE_BOOKS.find((b) => b.id === bookId)
-  }, [bookId])
+  const numericId = Number(bookId)
+  const isValidNumericId = Number.isInteger(numericId) && numericId > 0
 
-  const { addToCart } = useCart()
-  const [added, setAdded] = useState(false)
+  const [book, setBook] = useState<BookDetail | null>(null)
+  const [loading, setLoading] = useState<boolean>(isValidNumericId)
+  const [notFound, setNotFound] = useState<boolean>(!isValidNumericId)
+  const [error, setError] = useState<string | null>(null)
 
-  function handleAddToCart() {
-    if (!book) return
-    addToCart(book.id)
-    setAdded(true)
-    setTimeout(() => setAdded(false), 2000)
+  const loadBook = useCallback(async () => {
+    if (!isValidNumericId) {
+      setNotFound(true)
+      setLoading(false)
+      setBook(null)
+      return
+    }
+
+    setLoading(true)
+    setNotFound(false)
+    setError(null)
+
+    const res = await getPublicBookById(numericId)
+    if (res.ok) {
+      setBook(res.data)
+    } else if (res.code === 'not_found') {
+      setNotFound(true)
+      setBook(null)
+    } else {
+      setError(res.message)
+      setBook(null)
+    }
+    setLoading(false)
+  }, [isValidNumericId, numericId])
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function init() {
+      if (!isValidNumericId) {
+        if (!isMounted) return
+        setNotFound(true)
+        setLoading(false)
+        setBook(null)
+        return
+      }
+
+      setLoading(true)
+      setNotFound(false)
+      setError(null)
+
+      const res = await getPublicBookById(numericId)
+      if (!isMounted) return
+
+      if (res.ok) {
+        setBook(res.data)
+      } else if (res.code === 'not_found') {
+        setNotFound(true)
+        setBook(null)
+      } else {
+        setError(res.message)
+        setBook(null)
+      }
+      setLoading(false)
+    }
+
+    void init()
+    return () => {
+      isMounted = false
+    }
+  }, [isValidNumericId, numericId])
+
+  // LOADING STATE
+  if (loading) {
+    return (
+      <main className="flex-1 w-full bg-[#FFF8EF] py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 animate-pulse">
+            <div className="lg:col-span-5 flex justify-center">
+              <div className="w-full max-w-md aspect-[2/3] rounded-3xl bg-[#E8DFC9]/50" />
+            </div>
+            <div className="lg:col-span-7 space-y-6 py-4">
+              <div className="h-6 w-32 rounded-full bg-[#E8DFC9]/50" />
+              <div className="h-10 w-3/4 rounded-xl bg-[#E8DFC9]/60" />
+              <div className="h-5 w-1/2 rounded-xl bg-[#E8DFC9]/45" />
+              <div className="h-14 w-1/3 rounded-xl bg-[#E8DFC9]/50" />
+              <div className="h-32 w-full rounded-2xl bg-[#E8DFC9]/40" />
+            </div>
+          </div>
+        </div>
+      </main>
+    )
   }
 
-  // NOT FOUND STATE (Invalid or missing book ID)
-  if (!book) {
+  // ERROR STATE (Network / 500)
+  if (error) {
+    return (
+      <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
+        <div className="max-w-xl mx-auto px-4 text-center">
+          <div
+            role="alert"
+            className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/40 p-8 sm:p-10 space-y-5"
+          >
+            <h1 className="text-2xl font-black text-[#25272B]">
+              Không thể tải thông tin sách
+            </h1>
+            <p className="text-sm text-[#25272B]/70">{error}</p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={loadBook}
+                className="px-6 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+              >
+                Thử lại
+              </button>
+              <a
+                href="#/books"
+                className="px-6 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-[#25272B] text-xs sm:text-sm font-semibold hover:border-[#3457E5]"
+              >
+                Quay lại danh sách
+              </a>
+            </div>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  // NOT FOUND STATE (404 / HIDDEN / Invalid ID)
+  if (notFound || !book) {
     return (
       <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
@@ -49,10 +160,14 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
               404 • BOOK NOT FOUND
             </p>
             <h1 className="text-3xl sm:text-4xl font-black text-[#25272B] tracking-tight">
-              Book not found. • Không tìm thấy cuốn sách này.
+              Không tìm thấy cuốn sách này.
             </h1>
             <p className="text-sm sm:text-base text-[#25272B]/70 max-w-md mx-auto leading-relaxed">
-              The book ID <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-white border border-[#E8DFC9] font-bold text-[#3457E5]">"{bookId}"</span> does not exist in our demonstration catalog or may have been moved.
+              Cuốn sách có mã{' '}
+              <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-white border border-[#E8DFC9] font-bold text-[#3457E5]">
+                "{bookId}"
+              </span>{' '}
+              không tồn tại hoặc hiện không còn mở bán công khai.
             </p>
           </div>
 
@@ -61,26 +176,14 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
               href="#/books"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold shadow-xs transition-colors"
             >
-              <svg
-                className="w-4 h-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-              </svg>
-              <span>Back to Books • Quay lại danh mục</span>
+              <span>Quay lại tủ sách</span>
             </a>
 
             <a
               href="#/discover"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-[#E8DFC9] bg-white text-[#25272B] text-sm font-semibold hover:border-[#3457E5] transition-colors"
             >
-              <span>Homepage • Trang chủ</span>
+              <span>Trang chủ</span>
             </a>
           </div>
         </div>
@@ -88,7 +191,13 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
     )
   }
 
-  // VALID BOOK DETAIL VIEW
+  const authorsDisplay =
+    book.authors.length > 0
+      ? book.authors.map((a) => a.name).join(', ')
+      : 'Đang cập nhật tác giả'
+  const isOutOfStock = book.availableStock <= 0
+  const categoryHref = `#/books?category=${encodeURIComponent(book.categorySlug)}`
+
   return (
     <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14 md:py-18">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-12">
@@ -97,25 +206,16 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
           aria-label="Breadcrumb"
           className="flex items-center gap-2 text-xs sm:text-sm text-[#25272B]/60 font-medium flex-wrap"
         >
-          <a
-            href="#/discover"
-            className="hover:text-[#3457E5] hover:underline transition-colors"
-          >
-            Home
+          <a href="#/discover" className="hover:text-[#3457E5] hover:underline transition-colors">
+            Trang chủ
           </a>
           <span aria-hidden="true">/</span>
-          <a
-            href="#/books"
-            className="hover:text-[#3457E5] hover:underline transition-colors"
-          >
-            Books
+          <a href="#/books" className="hover:text-[#3457E5] hover:underline transition-colors">
+            Sách
           </a>
           <span aria-hidden="true">/</span>
-          <a
-            href="#/books"
-            className="hover:text-[#3457E5] hover:underline transition-colors"
-          >
-            {book.category}
+          <a href={categoryHref} className="hover:text-[#3457E5] hover:underline transition-colors">
+            {book.categoryName}
           </a>
           <span aria-hidden="true">/</span>
           <span className="text-[#25272B] font-bold truncate max-w-xs sm:max-w-sm">
@@ -123,173 +223,160 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
           </span>
         </nav>
 
-        {/* MAIN PRODUCT AREA (Two-column on desktop, stacked on mobile) */}
+        {/* MAIN PRODUCT AREA */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* LEFT COLUMN: Large Book Cover Presentation */}
+          {/* LEFT COLUMN: Cover Presentation */}
           <div className="lg:col-span-5 flex justify-center">
-            <div className="relative w-full max-w-md aspect-[2/3] rounded-3xl bg-[#FAF7F0] border border-[#E8DFC9] p-6 sm:p-8 flex flex-col justify-between shadow-md border-l-8 border-l-[#25272B]/20">
-              {/* Top Badge */}
-              <div className="flex items-center justify-between">
-                {book.label && book.labelColor ? (
-                  <span
-                    className={`inline-block text-xs font-black tracking-wider uppercase px-3 py-1 rounded-md border ${book.labelColor.bg} ${book.labelColor.text} ${book.labelColor.border}`}
-                  >
-                    {book.label}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                <span className="text-xs font-bold text-[#25272B]/60">
-                  {book.categoryVi}
-                </span>
-              </div>
+            <div className="relative w-full max-w-md aspect-[2/3] rounded-3xl bg-[#FAF7F0] border border-[#E8DFC9] p-6 sm:p-8 flex flex-col justify-between shadow-md border-l-8 border-l-[#25272B]/20 overflow-hidden">
+              {book.coverImageUrl ? (
+                <img
+                  src={book.coverImageUrl}
+                  alt={book.title}
+                  className="w-full h-full object-cover rounded-2xl"
+                />
+              ) : (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`inline-block text-xs font-extrabold tracking-wider uppercase px-3 py-1 rounded-md border ${
+                        isOutOfStock
+                          ? 'bg-[#F4775B]/15 text-[#C0421F] border-[#F4775B]/30'
+                          : 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
+                      }`}
+                    >
+                      {isOutOfStock ? 'Hết hàng' : `Còn ${book.availableStock} cuốn`}
+                    </span>
+                    <span className="text-xs font-bold text-[#25272B]/60 truncate max-w-[140px]">
+                      {book.categoryName}
+                    </span>
+                  </div>
 
-              {/* Large Cover Graphic Area */}
-              <div className="my-auto space-y-3 py-6">
-                <div
-                  className={`w-full h-44 sm:h-52 rounded-2xl ${book.coverBg} p-5 flex flex-col justify-end border border-white/20 shadow-xs`}
-                >
-                  <span
-                    className="text-xs font-black uppercase tracking-widest block"
-                    style={{ color: book.coverAccent }}
-                  >
-                    BOOKLY PRESS EDITION
-                  </span>
-                  <div className="w-8 h-0.5 bg-white/40 my-2" />
-                  <span className="text-[10px] opacity-75 italic">
-                    Original Release • Standard 2:3 Ratio
-                  </span>
-                </div>
+                  <div className="my-auto space-y-3 py-6">
+                    <div className="w-full h-44 sm:h-52 rounded-2xl bg-[#3457E5] p-5 flex flex-col justify-end border border-white/20 shadow-xs">
+                      <span className="text-xs font-black uppercase tracking-widest text-[#F5D66B] block">
+                        BOOKLY EDITION
+                      </span>
+                      <div className="w-8 h-0.5 bg-white/40 my-2" />
+                      <span className="text-[10px] text-white/80 italic">
+                        {book.publisherName || 'BOOKLY Curated'}
+                      </span>
+                    </div>
 
-                <div className="text-center pt-2">
-                  <h2 className="text-lg sm:text-xl font-black text-[#25272B] leading-tight">
-                    {book.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#25272B]/70 font-medium mt-1">
-                    by {book.author}
-                  </p>
-                </div>
-              </div>
+                    <div className="text-center pt-2">
+                      <h2 className="text-lg sm:text-xl font-black text-[#25272B] leading-tight">
+                        {book.title}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-[#25272B]/70 font-medium mt-1">
+                        {authorsDisplay}
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Bottom Placeholder Notice */}
-              <div className="pt-3 border-t border-[#E8DFC9] flex items-center justify-between text-[10px] font-mono text-[#25272B]/50">
-                <span>COVER PLACEHOLDER</span>
-                <span>400 × 600 px (2:3)</span>
-              </div>
+                  <div className="pt-3 border-t border-[#E8DFC9] flex items-center justify-between text-[10px] font-mono text-[#25272B]/50">
+                    <span>{book.isbn ? `ISBN ${book.isbn}` : 'BOOKLY'}</span>
+                    <span>2:3</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Book Information & Actions */}
+          {/* RIGHT COLUMN: Book Information */}
           <div className="lg:col-span-7 space-y-6 sm:space-y-8">
-            {/* Category and Label */}
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3457E5]/10 text-[#3457E5] border border-[#3457E5]/20 text-xs font-bold uppercase tracking-wider">
-                {book.category}
-              </span>
+              <a
+                href={categoryHref}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3457E5]/10 text-[#3457E5] border border-[#3457E5]/20 text-xs font-bold uppercase tracking-wider hover:bg-[#3457E5]/15 transition-colors"
+              >
+                {book.categoryName}
+              </a>
 
-              {book.label && book.labelColor && (
-                <span
-                  className={`inline-block text-xs font-extrabold tracking-wider uppercase px-2.5 py-1 rounded-md border ${book.labelColor.bg} ${book.labelColor.text} ${book.labelColor.border}`}
-                >
-                  {book.label}
-                </span>
-              )}
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                  isOutOfStock
+                    ? 'bg-[#F4775B]/15 text-[#C0421F] border-[#F4775B]/30'
+                    : 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
+                }`}
+              >
+                {isOutOfStock ? 'Tạm hết hàng' : `Còn ${book.availableStock} cuốn trong kho`}
+              </span>
             </div>
 
-            {/* Title and Author */}
             <div className="space-y-2">
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#25272B] tracking-tight leading-tight">
                 {book.title}
               </h1>
               <p className="text-base sm:text-lg text-[#25272B]/75 font-medium">
-                Written by <span className="font-bold text-[#25272B]">{book.author}</span>
+                Tác giả: <span className="font-bold text-[#25272B]">{authorsDisplay}</span>
               </p>
             </div>
 
-            {/* Price */}
-            <div className="pt-2 pb-4 border-y border-[#E8DFC9]">
+            <div className="pt-2 pb-4 border-y border-[#E8DFC9] flex items-baseline gap-3 flex-wrap">
               <span className="text-3xl sm:text-4xl font-black text-[#25272B]">
-                {book.priceFormatted}
-              </span>
-              <span className="ml-3 text-xs sm:text-sm text-[#25272B]/60 font-medium">
-                (Standard hardcover edition • Giá bản in chuẩn)
+                {formatPriceVnd(book.price)}
               </span>
             </div>
 
-            {/* Description (English and Vietnamese) */}
-            <div className="space-y-4">
+            {/* Metadata Grid */}
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-[#FFFDF9] p-4 rounded-2xl border border-[#E8DFC9]">
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#25272B]/55">
+                  ISBN
+                </dt>
+                <dd className="text-xs sm:text-sm font-mono font-bold text-[#25272B] mt-1">
+                  {book.isbn || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#25272B]/55">
+                  Nhà xuất bản
+                </dt>
+                <dd className="text-xs sm:text-sm font-bold text-[#25272B] mt-1">
+                  {book.publisherName || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#25272B]/55">
+                  Năm xuất bản
+                </dt>
+                <dd className="text-xs sm:text-sm font-bold text-[#25272B] mt-1">
+                  {book.publicationYear ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#25272B]/55">
+                  Số trang
+                </dt>
+                <dd className="text-xs sm:text-sm font-bold text-[#25272B] mt-1">
+                  {book.pages ? `${book.pages} trang` : '—'}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Description */}
+            <div className="space-y-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#25272B]">
-                Book Overview • Giới thiệu tác phẩm
+                Giới thiệu tác phẩm
               </h2>
-              <p className="text-sm sm:text-base text-[#25272B]/85 leading-relaxed">
-                {book.description}
-              </p>
-              <p className="text-xs sm:text-sm text-[#25272B]/75 leading-relaxed italic bg-white/60 p-4 rounded-xl border border-[#E8DFC9]">
-                "{book.descriptionVi}"
-              </p>
-              <p className="text-[11px] text-[#25272B]/50 italic">
-                * Đoạn trích giới thiệu mẫu cho mục đích trình diễn giao diện (Demonstration data).
+              <p className="text-sm sm:text-base text-[#25272B]/85 leading-relaxed bg-white/70 p-4 rounded-2xl border border-[#E8DFC9]">
+                {book.description || 'Chưa có mô tả chi tiết cho cuốn sách này.'}
               </p>
             </div>
 
-            {/* Purchase / Add to Cart Action (Non-functional UI placeholder) */}
-            <div className="pt-4 space-y-4">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  aria-label={`Thêm ${book.title} vào giỏ hàng`}
-                  className="flex-1 inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-base font-bold shadow-xs cursor-pointer transition-colors"
-                >
-                  {added ? (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      <span>Đã thêm vào giỏ! • Added to Cart!</span>
-                    </>
-                  ) : (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-2Z" />
-                        <path d="M3 6h18" />
-                        <path d="M16 10a4 4 0 0 1-8 0" />
-                      </svg>
-                      <span>Thêm vào giỏ hàng • Add to Cart</span>
-                    </>
-                  )}
-                </button>
-
-                <a
-                  href="#/books"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl border border-[#E8DFC9] bg-white hover:bg-slate-50 text-[#25272B] text-base font-semibold transition-colors"
-                >
-                  <span>Xem thêm sách khác</span>
-                </a>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-[#25272B]/60 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Giao hàng toàn quốc • Miễn phí đổi trả trong 7 ngày</span>
-              </div>
+            {/* Navigation Actions */}
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <a
+                href="#/books"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold shadow-xs transition-colors"
+              >
+                <span>Khám phá thêm sách khác</span>
+              </a>
+              <a
+                href={categoryHref}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-[#25272B] text-sm font-semibold transition-colors"
+              >
+                <span>Xem sách cùng thể loại</span>
+              </a>
             </div>
           </div>
         </div>
@@ -297,4 +384,3 @@ export function BookDetailPage({ bookId }: BookDetailProps) {
     </main>
   )
 }
-

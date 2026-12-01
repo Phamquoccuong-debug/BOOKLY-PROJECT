@@ -1,0 +1,1320 @@
+import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { useAuth } from '../../context/useAuth'
+import {
+  createBook,
+  formatPriceVnd,
+  getAdminBookById,
+  getAdminBooks,
+  getAuthors,
+  getPublishers,
+  updateBookBasic,
+  updateBookByAdmin,
+  updateBookStatus,
+} from '../../services/bookService'
+import {
+  getActiveCategories,
+  getAllCategoriesForAdmin,
+} from '../../services/categoryService'
+import type {
+  AuthorSummary,
+  BookManagement,
+  BookStatus,
+  PublisherSummary,
+} from '../../types/book'
+
+interface CategoryOption {
+  id: number
+  name: string
+}
+
+type ModalMode =
+  | { type: 'closed' }
+  | { type: 'create' }
+  | { type: 'edit_basic'; book: BookManagement }
+  | { type: 'edit_admin'; book: BookManagement }
+
+interface FeedbackBanner {
+  type: 'success' | 'error'
+  message: string
+}
+
+const PAGE_SIZE = 12
+
+function formatDate(isoString: string): string {
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoString))
+  } catch {
+    return isoString
+  }
+}
+
+export function AdminBooksPage() {
+  const { user, status: authStatus } = useAuth()
+
+  const isAdmin = authStatus === 'authenticated' && user?.role === 'Admin'
+  const isStaff = authStatus === 'authenticated' && user?.role === 'Staff'
+  const canAccess = isAdmin || isStaff
+
+  // Filters & Pagination
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [filterCategoryId, setFilterCategoryId] = useState<string>('')
+  const [filterStatus, setFilterStatus] = useState<'' | BookStatus>('')
+  const [page, setPage] = useState(1)
+
+  // Data state
+  const [books, setBooks] = useState<BookManagement[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  // Lookup options (Categories, Authors, Publishers)
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [authors, setAuthors] = useState<AuthorSummary[]>([])
+  const [publishers, setPublishers] = useState<PublisherSummary[]>([])
+  const [lookupsLoaded, setLookupsLoaded] = useState(false)
+  const [loadingLookups, setLoadingLookups] = useState(false)
+  const [lookupError, setLookupError] = useState<string | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null)
+
+  // Detail modal state
+  const [detailBook, setDetailBook] = useState<BookManagement | null>(null)
+  const [loadingDetail, setLoadingDetail] = useState(false)
+
+  // Create / Edit modal state
+  const [modalMode, setModalMode] = useState<ModalMode>({ type: 'closed' })
+  const [formTitle, setFormTitle] = useState('')
+  const [formIsbn, setFormIsbn] = useState('')
+  const [formDescription, setFormDescription] = useState('')
+  const [formPrice, setFormPrice] = useState('0')
+  const [formCategoryId, setFormCategoryId] = useState('')
+  const [formPublisherId, setFormPublisherId] = useState('')
+  const [formAuthorIds, setFormAuthorIds] = useState<number[]>([])
+  const [formCoverUrl, setFormCoverUrl] = useState('')
+  const [formYear, setFormYear] = useState('')
+  const [formPages, setFormPages] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  // Status confirmation modal state (Admin only)
+  const [confirmStatusBook, setConfirmStatusBook] = useState<{
+    book: BookManagement
+    nextStatus: BookStatus
+  } | null>(null)
+  const [togglingId, setTogglingId] = useState<number | null>(null)
+
+  // Redirect unauthenticated users to Login
+  useEffect(() => {
+    if (authStatus === 'unauthenticated') {
+      window.location.hash = '#/login'
+    }
+  }, [authStatus])
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  // Load categories for dropdowns (Admin uses admin/categories, Staff uses active categories)
+  useEffect(() => {
+    if (!canAccess) return
+    let isMounted = true
+
+    async function loadCategories() {
+      const res = isAdmin
+        ? await getAllCategoriesForAdmin()
+        : await getActiveCategories()
+      if (!isMounted) return
+      if (res.ok) {
+        setCategories(res.data.map((c) => ({ id: c.id, name: c.name })))
+      }
+    }
+
+    void loadCategories()
+    return () => {
+      isMounted = false
+    }
+  }, [canAccess, isAdmin])
+
+  const fetchBooks = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    const res = await getAdminBooks({
+      search: debouncedSearch || undefined,
+      categoryId: filterCategoryId ? Number(filterCategoryId) : undefined,
+      status: filterStatus || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+    })
+
+    if (res.ok) {
+      setBooks(res.data.items)
+      setTotalCount(res.data.totalCount)
+      setTotalPages(res.data.totalPages)
+    } else {
+      if (res.code === 'unauthorized') {
+        window.location.hash = '#/login'
+        return
+      }
+      setLoadError(res.message)
+    }
+    setLoading(false)
+  }, [debouncedSearch, filterCategoryId, filterStatus, page])
+
+  useEffect(() => {
+    if (!canAccess) return
+    let isMounted = true
+
+    async function load() {
+      setLoading(true)
+      setLoadError(null)
+      const res = await getAdminBooks({
+        search: debouncedSearch || undefined,
+        categoryId: filterCategoryId ? Number(filterCategoryId) : undefined,
+        status: filterStatus || undefined,
+        page,
+        pageSize: PAGE_SIZE,
+      })
+
+      if (!isMounted) return
+      if (res.ok) {
+        setBooks(res.data.items)
+        setTotalCount(res.data.totalCount)
+        setTotalPages(res.data.totalPages)
+      } else {
+        if (res.code === 'unauthorized') {
+          window.location.hash = '#/login'
+          return
+        }
+        setLoadError(res.message)
+      }
+      setLoading(false)
+    }
+
+    void load()
+    return () => {
+      isMounted = false
+    }
+  }, [canAccess, debouncedSearch, filterCategoryId, filterStatus, page])
+
+  const handleOpenDetail = async (id: number) => {
+    setLoadingDetail(true)
+    setFeedback(null)
+    const res = await getAdminBookById(id)
+    if (res.ok) {
+      setDetailBook(res.data)
+    } else {
+      if (res.code === 'unauthorized') {
+        window.location.hash = '#/login'
+        return
+      }
+      setFeedback({ type: 'error', message: res.message })
+    }
+    setLoadingDetail(false)
+  }
+
+  const ensureLookupsLoaded = useCallback(
+    async (force = false) => {
+      if (lookupsLoaded && !force) return
+      setLoadingLookups(true)
+      setLookupError(null)
+
+      const [authorsRes, publishersRes] = await Promise.all([
+        getAuthors(),
+        getPublishers(),
+      ])
+
+      if (
+        (!authorsRes.ok && authorsRes.code === 'unauthorized') ||
+        (!publishersRes.ok && publishersRes.code === 'unauthorized')
+      ) {
+        window.location.hash = '#/login'
+        return
+      }
+
+      if (!authorsRes.ok || !publishersRes.ok) {
+        const errors: string[] = []
+        if (!authorsRes.ok) errors.push(authorsRes.message)
+        if (!publishersRes.ok) errors.push(publishersRes.message)
+        setLookupError(errors.join(' '))
+        setLoadingLookups(false)
+        return
+      }
+
+      setAuthors(authorsRes.data)
+      setPublishers(publishersRes.data)
+      setLookupsLoaded(true)
+      setLoadingLookups(false)
+    },
+    [lookupsLoaded],
+  )
+
+  const populateFormFromBook = (book: BookManagement) => {
+    setFormTitle(book.title)
+    setFormIsbn(book.isbn ?? '')
+    setFormDescription(book.description ?? '')
+    setFormPrice(String(book.price))
+    setFormCategoryId(String(book.categoryId))
+    setFormPublisherId(book.publisherId !== null ? String(book.publisherId) : '')
+    setFormAuthorIds(book.authorIds)
+    setFormCoverUrl(book.coverImageUrl ?? '')
+    setFormYear(book.publicationYear !== null ? String(book.publicationYear) : '')
+    setFormPages(book.pages !== null ? String(book.pages) : '')
+    setFormError(null)
+  }
+
+  const openCreateModal = () => {
+    if (!isAdmin) return
+    setFormTitle('')
+    setFormIsbn('')
+    setFormDescription('')
+    setFormPrice('0')
+    setFormCategoryId(categories[0] ? String(categories[0].id) : '')
+    setFormPublisherId('')
+    setFormAuthorIds([])
+    setFormCoverUrl('')
+    setFormYear('')
+    setFormPages('')
+    setFormError(null)
+    setModalMode({ type: 'create' })
+    void ensureLookupsLoaded()
+  }
+
+  const openEditModal = (book: BookManagement) => {
+    populateFormFromBook(book)
+    setModalMode({
+      type: isAdmin ? 'edit_admin' : 'edit_basic',
+      book,
+    })
+    void ensureLookupsLoaded()
+  }
+
+  const handleToggleAuthor = (authorId: number) => {
+    setFormAuthorIds((prev) =>
+      prev.includes(authorId)
+        ? prev.filter((id) => id !== authorId)
+        : [...prev, authorId],
+    )
+  }
+
+  const closeModal = () => {
+    if (submitting) return
+    setModalMode({ type: 'closed' })
+    setFormError(null)
+  }
+
+  const handleFormSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+
+    if (loadingLookups || lookupError) {
+      setFormError('Vui lòng tải thành công danh sách tác giả và nhà xuất bản trước khi lưu.')
+      return
+    }
+
+    const trimmedTitle = formTitle.trim()
+    if (!trimmedTitle) {
+      setFormError('Tên sách là bắt buộc.')
+      return
+    }
+    if (trimmedTitle.length > 255) {
+      setFormError('Tên sách tối đa 255 ký tự.')
+      return
+    }
+
+    const trimmedIsbn = formIsbn.trim()
+    if (trimmedIsbn.length > 20) {
+      setFormError('ISBN tối đa 20 ký tự.')
+      return
+    }
+
+    const trimmedCover = formCoverUrl.trim()
+    if (trimmedCover.length > 1000) {
+      setFormError('Đường dẫn ảnh bìa tối đa 1000 ký tự.')
+      return
+    }
+
+    let parsedPublisherId: number | null = null
+    if (formPublisherId !== '') {
+      const pub = Number(formPublisherId)
+      if (!Number.isInteger(pub) || pub <= 0) {
+        setFormError('Nhà xuất bản được chọn không hợp lệ.')
+        return
+      }
+      parsedPublisherId = pub
+    }
+
+    let parsedYear: number | null = null
+    if (formYear.trim()) {
+      const yr = Number(formYear.trim())
+      if (!Number.isInteger(yr) || yr < 1000 || yr > 2100) {
+        setFormError('Năm xuất bản phải từ 1000 đến 2100.')
+        return
+      }
+      parsedYear = yr
+    }
+
+    let parsedPages: number | null = null
+    if (formPages.trim()) {
+      const pg = Number(formPages.trim())
+      if (!Number.isInteger(pg) || pg <= 0) {
+        setFormError('Số trang phải là số nguyên dương lớn hơn 0.')
+        return
+      }
+      parsedPages = pg
+    }
+
+    const includesAdminFields = modalMode.type === 'create' || modalMode.type === 'edit_admin'
+    let parsedPrice = 0
+    let parsedCategoryId = 0
+
+    if (includesAdminFields) {
+      parsedPrice = Number(formPrice)
+      if (!Number.isInteger(parsedPrice) || parsedPrice < 0) {
+        setFormError('Giá bán phải là số nguyên >= 0.')
+        return
+      }
+      parsedCategoryId = Number(formCategoryId)
+      if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
+        setFormError('Vui lòng chọn danh mục hợp lệ.')
+        return
+      }
+    }
+
+    setSubmitting(true)
+    try {
+      const basicPayload = {
+        title: trimmedTitle,
+        isbn: trimmedIsbn || null,
+        description: formDescription.trim() || null,
+        publisherId: parsedPublisherId,
+        authorIds: formAuthorIds,
+        coverImageUrl: trimmedCover || null,
+        publicationYear: parsedYear,
+        pages: parsedPages,
+      }
+
+      if (modalMode.type === 'create') {
+        const res = await createBook({
+          ...basicPayload,
+          price: parsedPrice,
+          categoryId: parsedCategoryId,
+        })
+        if (res.ok) {
+          setModalMode({ type: 'closed' })
+          setFeedback({
+            type: 'success',
+            message: `Đã tạo sách "${res.data.title}" thành công (ID: ${res.data.id}).`,
+          })
+          await fetchBooks()
+        } else {
+          if (res.code === 'unauthorized') {
+            window.location.hash = '#/login'
+            return
+          }
+          setFormError(res.message)
+        }
+      } else if (modalMode.type === 'edit_admin') {
+        const res = await updateBookByAdmin(modalMode.book.id, {
+          ...basicPayload,
+          price: parsedPrice,
+          categoryId: parsedCategoryId,
+        })
+        if (res.ok) {
+          setModalMode({ type: 'closed' })
+          setFeedback({
+            type: 'success',
+            message: `Đã cập nhật đầy đủ thông tin sách "${res.data.title}".`,
+          })
+          await fetchBooks()
+        } else {
+          if (res.code === 'unauthorized') {
+            window.location.hash = '#/login'
+            return
+          }
+          setFormError(res.message)
+        }
+      } else if (modalMode.type === 'edit_basic') {
+        const res = await updateBookBasic(modalMode.book.id, basicPayload)
+        if (res.ok) {
+          setModalMode({ type: 'closed' })
+          setFeedback({
+            type: 'success',
+            message: `Đã cập nhật thông tin cơ bản sách "${res.data.title}".`,
+          })
+          await fetchBooks()
+        } else {
+          if (res.code === 'unauthorized') {
+            window.location.hash = '#/login'
+            return
+          }
+          setFormError(res.message)
+        }
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const executeStatusChange = async (book: BookManagement, nextStatus: BookStatus) => {
+    if (!isAdmin) return
+    setTogglingId(book.id)
+    setFeedback(null)
+    try {
+      const res = await updateBookStatus(book.id, { status: nextStatus })
+      if (res.ok) {
+        setFeedback({
+          type: 'success',
+          message:
+            nextStatus === 'ACTIVE'
+              ? `Đã kích hoạt hiển thị sách "${res.data.title}".`
+              : `Đã ẩn sách "${res.data.title}" khỏi cửa hàng.`,
+        })
+        await fetchBooks()
+      } else {
+        if (res.code === 'unauthorized') {
+          window.location.hash = '#/login'
+          return
+        }
+        setFeedback({ type: 'error', message: res.message })
+      }
+    } finally {
+      setTogglingId(null)
+      setConfirmStatusBook(null)
+    }
+  }
+
+  // 1. Auth Loading / Redirecting
+  if (authStatus === 'loading' || authStatus === 'unauthenticated') {
+    return (
+      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-10 text-center space-y-3 animate-pulse">
+            <div className="h-6 w-48 mx-auto rounded bg-[#E8DFC9]/60" />
+            <div className="h-4 w-72 mx-auto rounded bg-[#E8DFC9]/40" />
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  // 2. Auth Error
+  if (authStatus === 'error') {
+    return (
+      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+        <div className="max-w-xl mx-auto px-4">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4">
+            <h1 className="text-xl font-black text-[#25272B]">
+              Không thể xác minh phiên đăng nhập
+            </h1>
+            <p className="text-sm text-[#25272B]/70">
+              Vui lòng kiểm tra kết nối tới máy chủ backend và tải lại trang.
+            </p>
+            <a
+              href="#/discover"
+              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold"
+            >
+              Về trang chủ
+            </a>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  // 3. Forbidden (Customer)
+  if (!canAccess) {
+    return (
+      <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
+        <div className="max-w-xl mx-auto px-4">
+          <div className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#F4775B]">
+              403 • ACCESS DENIED
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-black text-[#25272B]">
+              Không đủ quyền truy cập
+            </h1>
+            <p className="text-sm text-[#25272B]/70 leading-relaxed">
+              Trang quản trị sách chỉ dành cho tài khoản{' '}
+              <span className="font-bold text-[#7C3AED]">Admin</span> hoặc{' '}
+              <span className="font-bold text-[#0D9488]">Staff</span>. Tài khoản hiện tại của bạn
+              ({user?.role}) không được phép truy cập.
+            </p>
+            <div className="pt-2">
+              <a
+                href="#/discover"
+                className="inline-flex items-center px-6 py-3 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold transition-colors"
+              >
+                Quay về trang chủ
+              </a>
+            </div>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  const isAdminForm = modalMode.type === 'create' || modalMode.type === 'edit_admin'
+
+  return (
+    <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+        {/* HEADER ROW */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7C3AED]/10 border border-[#7C3AED]/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" aria-hidden="true" />
+              <span className="text-xs font-bold tracking-widest text-[#7C3AED] uppercase">
+                {isAdmin ? 'ADMIN PORTAL' : 'STAFF PORTAL'} • QUẢN TRỊ SÁCH
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#25272B] tracking-tight">
+              Quản lý kho sách
+            </h1>
+            <p className="text-sm text-[#25272B]/70">
+              {isAdmin
+                ? 'Toàn quyền xem, tạo mới, cập nhật giá/danh mục, thông tin cơ bản và ẩn/hiện sách.'
+                : 'Xem danh sách quản trị và cập nhật thông tin cơ bản của sách (không sửa giá, danh mục, trạng thái).'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={fetchBooks}
+              disabled={loading}
+              className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs sm:text-sm font-semibold text-[#25272B] transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              Làm mới
+            </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <span>+ Thêm sách mới</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* FILTER & SEARCH BAR */}
+        <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div className="sm:col-span-6">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Tìm theo tên sách, ISBN hoặc tác giả..."
+              aria-label="Tìm kiếm sách quản trị"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <select
+              value={filterCategoryId}
+              onChange={(e) => {
+                setFilterCategoryId(e.target.value)
+                setPage(1)
+              }}
+              aria-label="Lọc theo danh mục"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+            >
+              <option value="">Tất cả danh mục</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={String(cat.id)}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <select
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value as '' | BookStatus)
+                setPage(1)
+              }}
+              aria-label="Lọc theo trạng thái"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">ACTIVE (Đang hiển thị)</option>
+              <option value="HIDDEN">HIDDEN (Đã ẩn)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* FEEDBACK BANNER */}
+        {feedback && (
+          <div
+            role="status"
+            className={`rounded-2xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
+              feedback.type === 'success'
+                ? 'bg-[#B9DDCC]/35 border-[#2D6A4F]/30 text-[#1B4332]'
+                : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
+            }`}
+          >
+            <span>{feedback.message}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="text-xs font-bold px-2 py-1 rounded hover:bg-black/5 cursor-pointer"
+              aria-label="Đóng thông báo"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* LIST CONTENT */}
+        {loading ? (
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 space-y-4 animate-pulse">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="h-12 rounded-xl bg-[#E8DFC9]/45" />
+            ))}
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4"
+          >
+            <h2 className="text-lg font-bold text-[#25272B]">
+              Không thể tải danh sách sách
+            </h2>
+            <p className="text-sm text-[#25272B]/70">{loadError}</p>
+            <button
+              type="button"
+              onClick={fetchBooks}
+              className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : books.length === 0 ? (
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-12 text-center space-y-4">
+            <h2 className="text-lg font-bold text-[#25272B]">Không tìm thấy sách nào</h2>
+            <p className="text-sm text-[#25272B]/65">
+              Chưa có cuốn sách nào khớp với bộ lọc hiện tại.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="text-xs font-semibold text-[#25272B]/65">
+              Tổng cộng: <span className="font-bold text-[#25272B]">{totalCount}</span> cuốn sách
+            </div>
+
+            <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] overflow-hidden shadow-2xs">
+              {/* DESKTOP TABLE */}
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E8DFC9] bg-[#FFF8EF]/70 text-xs font-bold uppercase tracking-wider text-[#25272B]/65">
+                      <th className="py-3.5 px-4">Sách & ISBN</th>
+                      <th className="py-3.5 px-4">Tác giả</th>
+                      <th className="py-3.5 px-4">Danh mục</th>
+                      <th className="py-3.5 px-4 text-right">Giá bán</th>
+                      <th className="py-3.5 px-4 text-center">Tồn kho</th>
+                      <th className="py-3.5 px-4">Trạng thái</th>
+                      <th className="py-3.5 px-4 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E8DFC9]/70 text-sm">
+                    {books.map((book) => (
+                      <tr key={book.id} className="hover:bg-[#FFF8EF]/50 transition-colors">
+                        <td className="py-4 px-4 max-w-[260px]">
+                          <p className="font-bold text-[#25272B] line-clamp-1">{book.title}</p>
+                          <p className="font-mono text-xs text-[#25272B]/60 mt-0.5">
+                            {book.isbn ? `ISBN: ${book.isbn}` : `ID #${book.id}`}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4 text-xs text-[#25272B]/80">
+                          {book.authors.length > 0
+                            ? book.authors.map((a) => a.name).join(', ')
+                            : '—'}
+                        </td>
+                        <td className="py-4 px-4 text-xs font-semibold text-[#3457E5]">
+                          {book.categoryName}
+                        </td>
+                        <td className="py-4 px-4 text-right font-bold text-[#25272B]">
+                          {formatPriceVnd(book.price)}
+                        </td>
+                        <td className="py-4 px-4 text-center text-xs">
+                          <span className="font-bold text-[#25272B]">
+                            {book.availableStock}
+                          </span>
+                          <span className="block text-[11px] text-[#25272B]/55">
+                            Kho: {book.quantityOnHand} / Giữ: {book.quantityReserved}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                              book.status === 'ACTIVE'
+                                ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
+                                : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                            }`}
+                          >
+                            {book.status}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenDetail(book.id)}
+                              disabled={loadingDetail}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                            >
+                              Xem
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(book)}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] hover:text-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                            >
+                              {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
+                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmStatusBook({
+                                    book,
+                                    nextStatus: book.status === 'ACTIVE' ? 'HIDDEN' : 'ACTIVE',
+                                  })
+                                }
+                                disabled={togglingId === book.id}
+                                className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer disabled:opacity-50 ${
+                                  book.status === 'ACTIVE'
+                                    ? 'border-[#F4775B]/35 bg-[#F4775B]/10 text-[#C0421F]'
+                                    : 'border-[#2D6A4F]/30 bg-[#B9DDCC]/35 text-[#1B4332]'
+                                }`}
+                              >
+                                {book.status === 'ACTIVE' ? 'Ẩn' : 'Hiện'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* MOBILE & TABLET CARDS */}
+              <div className="lg:hidden divide-y divide-[#E8DFC9]">
+                {books.map((book) => (
+                  <div key={book.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-[#25272B]">{book.title}</h3>
+                        <p className="font-mono text-xs text-[#25272B]/60">
+                          {book.isbn || `ID #${book.id}`} • {book.categoryName}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                          book.status === 'ACTIVE'
+                            ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
+                            : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                        }`}
+                      >
+                        {book.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-[#25272B]/75">
+                      <span className="font-bold text-sm text-[#25272B]">
+                        {formatPriceVnd(book.price)}
+                      </span>
+                      <span>
+                        Khả dụng: <strong>{book.availableStock}</strong> (Kho: {book.quantityOnHand} / Giữ: {book.quantityReserved})
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenDetail(book.id)}
+                        className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                      >
+                        Xem
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(book)}
+                        className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                      >
+                        {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmStatusBook({
+                              book,
+                              nextStatus: book.status === 'ACTIVE' ? 'HIDDEN' : 'ACTIVE',
+                            })
+                          }
+                          className={`flex-1 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                            book.status === 'ACTIVE'
+                              ? 'border-[#F4775B]/35 bg-[#F4775B]/10 text-[#C0421F]'
+                              : 'border-[#2D6A4F]/30 bg-[#B9DDCC]/35 text-[#1B4332]'
+                          }`}
+                        >
+                          {book.status === 'ACTIVE' ? 'Ẩn' : 'Hiện'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* PAGINATION */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                >
+                  Trước
+                </button>
+                <span className="text-xs font-bold text-[#25272B]">
+                  Trang {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                >
+                  Sau
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* DETAIL VIEW MODAL */}
+      {detailBook && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="book-detail-modal-title"
+        >
+          <div className="w-full max-w-2xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#3457E5]">
+                  {detailBook.categoryName} • {detailBook.status}
+                </span>
+                <h2 id="book-detail-modal-title" className="text-xl font-black text-[#25272B] mt-1">
+                  {detailBook.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailBook(null)}
+                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                aria-label="Đóng chi tiết"
+              >
+                ✕
+              </button>
+            </div>
+
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-[#FFF8EF] p-4 rounded-2xl border border-[#E8DFC9] text-xs">
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">ISBN</dt>
+                <dd className="font-mono font-bold text-[#25272B] mt-0.5">{detailBook.isbn || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">Giá bán</dt>
+                <dd className="font-bold text-[#25272B] mt-0.5">{formatPriceVnd(detailBook.price)}</dd>
+              </div>
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">Nhà xuất bản</dt>
+                <dd className="font-bold text-[#25272B] mt-0.5">{detailBook.publisherName || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">Năm XB / Số trang</dt>
+                <dd className="font-bold text-[#25272B] mt-0.5">
+                  {detailBook.publicationYear ?? '—'} / {detailBook.pages ?? '—'} trang
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">Tồn kho (OnHand / Reserved)</dt>
+                <dd className="font-bold text-[#25272B] mt-0.5">
+                  {detailBook.quantityOnHand} / {detailBook.quantityReserved} (Khả dụng: {detailBook.availableStock})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#25272B]/55 font-bold uppercase">Cập nhật lần cuối</dt>
+                <dd className="font-bold text-[#25272B] mt-0.5">{formatDate(detailBook.updatedAt)}</dd>
+              </div>
+            </dl>
+
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase text-[#25272B]/60">Tác giả</p>
+              <p className="text-sm font-semibold text-[#25272B]">
+                {detailBook.authors.length > 0
+                  ? detailBook.authors.map((a) => `${a.name} (#${a.id})`).join(', ')
+                  : 'Chưa gắn tác giả'}
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase text-[#25272B]/60">Mô tả</p>
+              <p className="text-sm text-[#25272B]/80 leading-relaxed">
+                {detailBook.description || 'Chưa có mô tả.'}
+              </p>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailBook(null)}
+                className="px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE / EDIT MODAL */}
+      {modalMode.type !== 'closed' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="book-form-modal-title"
+        >
+          <div className="w-full max-w-2xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 id="book-form-modal-title" className="text-xl font-black text-[#25272B]">
+                {modalMode.type === 'create'
+                  ? 'Thêm sách mới (Admin)'
+                  : modalMode.type === 'edit_admin'
+                    ? 'Chỉnh sửa sách đầy đủ (Admin)'
+                    : 'Chỉnh sửa thông tin cơ bản (Staff)'}
+              </h2>
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={submitting}
+                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                aria-label="Đóng"
+              >
+                ✕
+              </button>
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-[#F4775B]/15 border border-[#F4775B]/35 px-3.5 py-2.5 text-xs font-semibold text-[#C0421F]"
+              >
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="book-title" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Tiêu đề sách <span className="text-[#F4775B]">*</span>
+                  </label>
+                  <input
+                    id="book-title"
+                    type="text"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    maxLength={255}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="book-isbn" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    ISBN
+                  </label>
+                  <input
+                    id="book-isbn"
+                    type="text"
+                    value={formIsbn}
+                    onChange={(e) => setFormIsbn(e.target.value)}
+                    maxLength={20}
+                    placeholder="Ví dụ: 9786041140783"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm font-mono text-[#25272B]"
+                  />
+                </div>
+
+                {isAdminForm && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label htmlFor="book-price" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                        Giá bán (VNĐ) <span className="text-[#F4775B]">*</span>
+                      </label>
+                      <input
+                        id="book-price"
+                        type="number"
+                        min={0}
+                        value={formPrice}
+                        onChange={(e) => setFormPrice(e.target.value)}
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label htmlFor="book-category" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                        Danh mục <span className="text-[#F4775B]">*</span>
+                      </label>
+                      <select
+                        id="book-category"
+                        value={formCategoryId}
+                        onChange={(e) => setFormCategoryId(e.target.value)}
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                      >
+                        <option value="">-- Chọn danh mục --</option>
+                        {categories.map((cat) => (
+                          <option key={cat.id} value={String(cat.id)}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="book-publisher" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Nhà xuất bản (tùy chọn)
+                  </label>
+                  <select
+                    id="book-publisher"
+                    value={formPublisherId}
+                    onChange={(e) => setFormPublisherId(e.target.value)}
+                    disabled={loadingLookups || Boolean(lookupError)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] disabled:opacity-60"
+                  >
+                    <option value="">-- Không chọn nhà xuất bản --</option>
+                    {publishers.map((pub) => (
+                      <option key={pub.id} value={String(pub.id)}>
+                        {pub.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 space-y-1.5">
+                  <span className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Tác giả (có thể chọn nhiều)
+                  </span>
+                  {loadingLookups ? (
+                    <div className="p-3 rounded-xl bg-white border border-[#E8DFC9] text-xs text-[#25272B]/65 animate-pulse">
+                      Đang tải danh sách tác giả và nhà xuất bản...
+                    </div>
+                  ) : lookupError ? (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-[#F4775B]/15 border border-[#F4775B]/35 text-xs text-[#C0421F] flex items-center justify-between gap-3"
+                    >
+                      <span>{lookupError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void ensureLookupsLoaded(true)}
+                        className="shrink-0 px-3 py-1 rounded-lg bg-[#3457E5] text-white font-bold cursor-pointer"
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  ) : authors.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-white border border-[#E8DFC9] text-xs text-[#25272B]/65">
+                      Chưa có tác giả nào trong hệ thống.
+                    </div>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto p-3 rounded-xl bg-white border border-[#E8DFC9] grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {authors.map((author) => {
+                        const checked = formAuthorIds.includes(author.id)
+                        return (
+                          <label
+                            key={author.id}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                              checked
+                                ? 'bg-[#3457E5]/10 border-[#3457E5]/40 text-[#3457E5]'
+                                : 'bg-[#FFFDF9] border-[#E8DFC9] text-[#25272B]/80 hover:border-[#3457E5]/30'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleAuthor(author.id)}
+                              className="rounded border-[#E8DFC9] text-[#3457E5] focus:ring-[#3457E5]"
+                            />
+                            <span className="truncate">{author.name}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="book-year" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Năm xuất bản
+                  </label>
+                  <input
+                    id="book-year"
+                    type="number"
+                    min={1000}
+                    max={2100}
+                    value={formYear}
+                    onChange={(e) => setFormYear(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="book-pages" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Số trang
+                  </label>
+                  <input
+                    id="book-pages"
+                    type="number"
+                    min={1}
+                    value={formPages}
+                    onChange={(e) => setFormPages(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="book-cover" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    URL Ảnh bìa (tùy chọn)
+                  </label>
+                  <input
+                    id="book-cover"
+                    type="text"
+                    value={formCoverUrl}
+                    onChange={(e) => setFormCoverUrl(e.target.value)}
+                    maxLength={1000}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="book-description" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                    Mô tả
+                  </label>
+                  <textarea
+                    id="book-description"
+                    rows={3}
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={submitting}
+                  className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || loadingLookups || Boolean(lookupError)}
+                  className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting
+                    ? 'Đang lưu...'
+                    : modalMode.type === 'create'
+                      ? 'Tạo sách'
+                      : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRM STATUS MODAL (ADMIN ONLY) */}
+      {confirmStatusBook && isAdmin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-book-status-title"
+        >
+          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl">
+            <div className="space-y-2">
+              <h2 id="confirm-book-status-title" className="text-lg font-black text-[#25272B]">
+                {confirmStatusBook.nextStatus === 'HIDDEN'
+                  ? 'Xác nhận ẩn sách'
+                  : 'Xác nhận hiển thị lại sách'}
+              </h2>
+              <p className="text-sm text-[#25272B]/75 leading-relaxed">
+                Bạn có chắc chắn muốn chuyển trạng thái sách{' '}
+                <span className="font-bold text-[#25272B]">"{confirmStatusBook.book.title}"</span>{' '}
+                sang <span className="font-mono font-bold">{confirmStatusBook.nextStatus}</span>?
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmStatusBook(null)}
+                disabled={togglingId === confirmStatusBook.book.id}
+                className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void executeStatusChange(confirmStatusBook.book, confirmStatusBook.nextStatus)
+                }
+                disabled={togglingId === confirmStatusBook.book.id}
+                className={`px-5 py-2.5 rounded-xl text-white text-xs font-bold disabled:opacity-50 cursor-pointer ${
+                  confirmStatusBook.nextStatus === 'HIDDEN'
+                    ? 'bg-[#C0421F] hover:bg-[#A03417]'
+                    : 'bg-[#2D6A4F] hover:bg-[#1B4332]'
+                }`}
+              >
+                {togglingId === confirmStatusBook.book.id ? 'Đang xử lý...' : 'Xác nhận'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}

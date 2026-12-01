@@ -14,6 +14,15 @@ export function Header() {
     { label: 'Khám phá', href: '#discover' },
     { label: 'Sách', href: '#books' },
     { label: 'Thể loại', href: '#categories' },
+    ...(authStatus === 'authenticated' && user?.role === 'Admin'
+      ? [{ label: 'Quản trị danh mục', href: '#/admin/categories' }]
+      : []),
+    ...(authStatus === 'authenticated' && (user?.role === 'Admin' || user?.role === 'Staff')
+      ? [
+          { label: 'Quản trị sách', href: '#/admin/books' },
+          { label: 'Quản trị kho', href: '#/admin/inventory' },
+        ]
+      : []),
   ]
 
   const handleMobileNavClick = () => {

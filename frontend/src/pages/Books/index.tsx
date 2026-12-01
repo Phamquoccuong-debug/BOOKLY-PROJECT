@@ -1,74 +1,146 @@
-import { useState, useMemo } from 'react'
-import type { BookCategory, SortOption } from '../../types/book'
-import { SAMPLE_BOOKS } from './data/booksData'
+import { useState, useEffect, useCallback } from 'react'
+import { getActiveCategories } from '../../services/categoryService'
+import { getPublicBooks } from '../../services/bookService'
+import type { CategoryResponse } from '../../types/category'
+import type { BookListItem, BookSortOption } from '../../types/book'
 import { BookFilters } from './components/BookFilters'
 import { BookGrid } from './components/BookGrid'
 
-export function BooksPage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<BookCategory>('All')
-  const [sortOption, setSortOption] = useState<SortOption>('recommended')
+interface BooksPageProps {
+  initialCategorySlug?: string
+}
 
-  // Calculate total counts per category from sample dataset
-  const categoryCounts = useMemo(() => {
-    const counts: Record<BookCategory, number> = {
-      All: SAMPLE_BOOKS.length,
-      'Fiction & Literature': 0,
-      'Personal Growth': 0,
-      'Business & Finance': 0,
-      'Science & Technology': 0,
-    }
+const PAGE_SIZE = 12
 
-    SAMPLE_BOOKS.forEach((book) => {
-      if (counts[book.category] !== undefined) {
-        counts[book.category] += 1
+export function BooksPage({ initialCategorySlug }: BooksPageProps) {
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const selectedCategorySlug = initialCategorySlug ?? null
+  const [prevCategorySlug, setPrevCategorySlug] = useState(initialCategorySlug)
+  const [sortOption, setSortOption] = useState<BookSortOption>('newest')
+  const [page, setPage] = useState(1)
+
+  if (prevCategorySlug !== initialCategorySlug) {
+    setPrevCategorySlug(initialCategorySlug)
+    setPage(1)
+  }
+
+  const [categories, setCategories] = useState<CategoryResponse[]>([])
+  const [loadingCategories, setLoadingCategories] = useState(true)
+
+  const [books, setBooks] = useState<BookListItem[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [loadingBooks, setLoadingBooks] = useState(true)
+  const [booksError, setBooksError] = useState<string | null>(null)
+
+  // Debounce keyword search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  // Load active categories once
+  useEffect(() => {
+    let isMounted = true
+    async function loadCategories() {
+      setLoadingCategories(true)
+      const res = await getActiveCategories()
+      if (!isMounted) return
+      if (res.ok) {
+        setCategories(res.data)
       }
-    })
-
-    return counts
+      setLoadingCategories(false)
+    }
+    void loadCategories()
+    return () => {
+      isMounted = false
+    }
   }, [])
 
-  // Filtered and Sorted Books list
-  const filteredAndSortedBooks = useMemo(() => {
-    const cleanQuery = searchQuery.trim().toLowerCase()
-
-    // 1. Filter by category & search term
-    const matched = SAMPLE_BOOKS.filter((book) => {
-      const matchCategory =
-        selectedCategory === 'All' || book.category === selectedCategory
-
-      const matchSearch =
-        cleanQuery === '' ||
-        book.title.toLowerCase().includes(cleanQuery) ||
-        book.author.toLowerCase().includes(cleanQuery)
-
-      return matchCategory && matchSearch
+  const fetchBooks = useCallback(async () => {
+    setLoadingBooks(true)
+    setBooksError(null)
+    const res = await getPublicBooks({
+      search: debouncedSearch || undefined,
+      categorySlug: selectedCategorySlug ?? undefined,
+      sort: sortOption,
+      page,
+      pageSize: PAGE_SIZE,
     })
 
-    // 2. Sort results
-    switch (sortOption) {
-      case 'title-asc':
-        return [...matched].sort((a, b) => a.title.localeCompare(b.title))
-      case 'price-asc':
-        return [...matched].sort((a, b) => a.price - b.price)
-      case 'price-desc':
-        return [...matched].sort((a, b) => b.price - a.price)
-      case 'recommended':
-      default:
-        return matched
+    if (res.ok) {
+      setBooks(res.data.items)
+      setTotalCount(res.data.totalCount)
+      setTotalPages(res.data.totalPages)
+    } else {
+      setBooksError(res.message)
     }
-  }, [searchQuery, selectedCategory, sortOption])
+    setLoadingBooks(false)
+  }, [debouncedSearch, selectedCategorySlug, sortOption, page])
+
+  useEffect(() => {
+    let isMounted = true
+    async function load() {
+      setLoadingBooks(true)
+      setBooksError(null)
+      const res = await getPublicBooks({
+        search: debouncedSearch || undefined,
+        categorySlug: selectedCategorySlug ?? undefined,
+        sort: sortOption,
+        page,
+        pageSize: PAGE_SIZE,
+      })
+
+      if (!isMounted) return
+      if (res.ok) {
+        setBooks(res.data.items)
+        setTotalCount(res.data.totalCount)
+        setTotalPages(res.data.totalPages)
+      } else {
+        setBooksError(res.message)
+      }
+      setLoadingBooks(false)
+    }
+
+    void load()
+    return () => {
+      isMounted = false
+    }
+  }, [debouncedSearch, selectedCategorySlug, sortOption, page])
+
+  const handleSelectCategory = (slug: string | null) => {
+    setPage(1)
+    const nextHash = slug
+      ? `#/books?category=${encodeURIComponent(slug)}`
+      : '#/books'
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash
+    }
+  }
+
+  const handleSortChange = (nextSort: BookSortOption) => {
+    setSortOption(nextSort)
+    setPage(1)
+  }
 
   const handleClearFilters = () => {
-    setSearchQuery('')
-    setSelectedCategory('All')
-    setSortOption('recommended')
+    setSearchInput('')
+    setDebouncedSearch('')
+    setSortOption('newest')
+    setPage(1)
+    if (selectedCategorySlug !== null) {
+      handleSelectCategory(null)
+    }
   }
 
   const isFiltered =
-    searchQuery.trim() !== '' ||
-    selectedCategory !== 'All' ||
-    sortOption !== 'recommended'
+    debouncedSearch !== '' ||
+    selectedCategorySlug !== null ||
+    sortOption !== 'newest'
 
   return (
     <main className="flex-1 w-full bg-[#FFF8EF] py-12 sm:py-16 md:py-20">
@@ -83,15 +155,15 @@ export function BooksPage() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#25272B] tracking-tight leading-tight">
-            Explore our books.
+            Khám phá tủ sách BOOKLY.
           </h1>
 
           <p className="text-sm sm:text-base text-[#25272B]/80 leading-relaxed">
-            Find your next favorite read from stories, ideas and perspectives worth discovering.
+            Tìm kiếm theo tên sách, ISBN hoặc tác giả và lọc theo thể loại từ dữ liệu cửa hàng.
           </p>
         </div>
 
-        {/* SEARCH BAR (Full width above product listing) */}
+        {/* SEARCH BAR */}
         <div className="relative max-w-xl">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#25272B]/50">
             <svg
@@ -111,19 +183,19 @@ export function BooksPage() {
 
           <input
             type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title or author name • Tìm theo tên sách hoặc tác giả..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo tên sách, ISBN hoặc tên tác giả..."
             className="w-full pl-11 pr-10 py-3 text-sm sm:text-base bg-white text-[#25272B] placeholder:text-[#25272B]/45 rounded-2xl border border-[#E8DFC9] focus:outline-hidden focus:border-[#3457E5] focus:ring-2 focus:ring-[#3457E5]/20 shadow-2xs transition-all"
-            aria-label="Search books by title or author"
+            aria-label="Tìm kiếm sách theo tên, ISBN hoặc tác giả"
           />
 
-          {searchQuery && (
+          {searchInput && (
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#25272B]/50 hover:text-[#25272B]"
-              aria-label="Clear search input"
+              onClick={() => setSearchInput('')}
+              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#25272B]/50 hover:text-[#25272B] cursor-pointer"
+              aria-label="Xóa từ khóa tìm kiếm"
             >
               <svg
                 className="w-4 h-4"
@@ -144,23 +216,30 @@ export function BooksPage() {
         {/* 2-COLUMN LAYOUT: SIDEBAR (FILTERS) + GRID (SORT & BOOKS) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* CATEGORY FILTER SIDEBAR */}
-          <aside className="lg:col-span-3 w-full" aria-label="Book Category Filters">
+          <aside className="lg:col-span-3 w-full" aria-label="Lọc theo danh mục">
             <BookFilters
-              selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
-              categoryCounts={categoryCounts}
+              categories={categories}
+              selectedCategorySlug={selectedCategorySlug}
+              onSelectCategory={handleSelectCategory}
+              loading={loadingCategories}
             />
           </aside>
 
           {/* MAIN PRODUCT GRID & CONTROLS */}
-          <section className="lg:col-span-9 w-full" aria-label="Book Catalog">
+          <section className="lg:col-span-9 w-full" aria-label="Danh sách sách">
             <BookGrid
-              books={filteredAndSortedBooks}
-              totalBooksCount={SAMPLE_BOOKS.length}
+              books={books}
+              totalCount={totalCount}
+              page={page}
+              totalPages={totalPages}
               sortOption={sortOption}
-              onSortChange={setSortOption}
-              onClearFilters={handleClearFilters}
+              loading={loadingBooks}
+              error={booksError}
               isFiltered={isFiltered}
+              onSortChange={handleSortChange}
+              onPageChange={setPage}
+              onClearFilters={handleClearFilters}
+              onRetry={fetchBooks}
             />
           </section>
         </div>
@@ -168,4 +247,3 @@ export function BooksPage() {
     </main>
   )
 }
-
