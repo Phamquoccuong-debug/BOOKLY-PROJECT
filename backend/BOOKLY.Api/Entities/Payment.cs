@@ -4,14 +4,14 @@ public class Payment
 {
     public long Id { get; set; }
     public long OrderId { get; set; }
-    public string Provider { get; set; } = string.Empty;
-    public string? ProviderTransactionId { get; set; }
-    public decimal Amount { get; set; }
-    public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Pending;
-    public string? IdempotencyKey { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public PaymentMethod Method { get; set; } = PaymentMethod.Vnpay;
+    public long Amount { get; set; }
+    public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
+    public bool RequiresReview { get; set; } = false;
     public DateTime? PaidAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation property
+    // Navigation property (1-to-1 with Order)
     public virtual Order Order { get; set; } = null!;
 }

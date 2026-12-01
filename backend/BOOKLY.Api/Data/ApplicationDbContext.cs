@@ -2,6 +2,7 @@ using BOOKLY.Api.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace BOOKLY.Api.Data;
 
@@ -24,6 +25,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -273,6 +275,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.Property(il => il.ChangeQty)
                 .IsRequired();
 
+            entity.Property(il => il.QuantityOnHandChange)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(il => il.QuantityReservedChange)
+                .IsRequired()
+                .HasDefaultValue(0);
+
             entity.Property(il => il.Reason)
                 .IsRequired()
                 .HasMaxLength(30)
@@ -363,55 +373,128 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        var orderStatusConverter = new ValueConverter<OrderStatus, string>(
+            v => OrderStatusToString(v),
+            v => ParseOrderStatus(v));
+
+        var paymentStatusConverter = new ValueConverter<PaymentStatus, string>(
+            v => PaymentStatusToString(v),
+            v => ParsePaymentStatus(v));
+
+        var paymentMethodConverter = new ValueConverter<PaymentMethod, string>(
+            v => PaymentMethodToString(v),
+            v => ParsePaymentMethod(v));
+
         // ── Order Configuration ─────────────────────────────────────────────
         builder.Entity<Order>(entity =>
         {
-            entity.ToTable("Orders");
+            entity.ToTable("Orders", t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_Orders_Amounts",
+                    "[Subtotal] >= 0 AND [ShippingFee] >= 0 AND [DiscountAmount] >= 0 AND [TotalAmount] >= 0");
+                t.HasCheckConstraint(
+                    "CK_Orders_OrderStatus",
+                    "[OrderStatus] IN ('PENDING_PAYMENT', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED')");
+                t.HasCheckConstraint(
+                    "CK_Orders_PaymentStatus",
+                    "[PaymentStatus] IN ('PENDING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED')");
+            });
+
             entity.HasKey(o => o.Id);
 
-            entity.Property(o => o.OrderNumber)
+            entity.Property(o => o.OrderCode)
                 .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(30)
+                .IsUnicode(false);
 
-            entity.HasIndex(o => o.OrderNumber)
-                .IsUnique();
+            entity.HasIndex(o => o.OrderCode)
+                .IsUnique()
+                .HasDatabaseName("UQ_Orders_OrderCode");
 
-            entity.Property(o => o.RecipientName)
+            entity.Property(o => o.UserId)
+                .IsRequired();
+
+            entity.Property(o => o.PromotionId);
+
+            entity.Property(o => o.ReceiverName)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(150);
 
-            entity.Property(o => o.RecipientPhone)
+            entity.Property(o => o.ReceiverPhone)
                 .IsRequired()
                 .HasMaxLength(20);
 
-            entity.Property(o => o.ShippingAddress)
+            entity.Property(o => o.Province)
                 .IsRequired()
-                .HasMaxLength(500);
+                .HasMaxLength(100);
+
+            entity.Property(o => o.District)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(o => o.Ward)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(o => o.AddressLine)
+                .IsRequired()
+                .HasMaxLength(255);
 
             entity.Property(o => o.Subtotal)
-                .HasPrecision(18, 2);
+                .IsRequired();
 
             entity.Property(o => o.ShippingFee)
-                .HasPrecision(18, 2);
+                .IsRequired()
+                .HasDefaultValue(0L);
+
+            entity.Property(o => o.DiscountAmount)
+                .IsRequired()
+                .HasDefaultValue(0L);
 
             entity.Property(o => o.TotalAmount)
-                .HasPrecision(18, 2);
+                .IsRequired();
 
             entity.Property(o => o.OrderStatus)
-                .HasConversion<string>()
-                .HasMaxLength(30);
+                .IsRequired()
+                .HasConversion(orderStatusConverter)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue(OrderStatus.PendingPayment);
 
             entity.Property(o => o.PaymentStatus)
-                .HasConversion<string>()
-                .HasMaxLength(30);
+                .IsRequired()
+                .HasConversion(paymentStatusConverter)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue(PaymentStatus.Pending);
+
+            entity.Property(o => o.ExpiresAt);
+
+            entity.Property(o => o.PaidAt);
+
+            entity.Property(o => o.CreatedAt)
+                .IsRequired();
+
+            entity.Property(o => o.UpdatedAt)
+                .IsRequired();
 
             entity.HasOne(o => o.User)
                 .WithMany(u => u.Orders)
                 .HasForeignKey(o => o.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(o => o.UserId);
-            entity.HasIndex(o => o.CreatedAt);
+            entity.HasIndex(o => new { o.UserId, o.CreatedAt })
+                .HasDatabaseName("IX_Orders_UserId_CreatedAt");
+
+            entity.HasIndex(o => o.OrderStatus)
+                .HasDatabaseName("IX_Orders_OrderStatus");
+
+            entity.HasIndex(o => o.PaymentStatus)
+                .HasDatabaseName("IX_Orders_PaymentStatus");
+
+            entity.HasIndex(o => o.ExpiresAt)
+                .HasDatabaseName("IX_Orders_ExpiresAt");
         });
 
         // ── OrderItem Configuration ─────────────────────────────────────────
@@ -419,7 +502,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
         {
             entity.ToTable("OrderItems", t =>
             {
-                t.HasCheckConstraint("CK_OrderItems_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint(
+                    "CK_OrderItems_Values",
+                    "[UnitPrice] >= 0 AND [Quantity] > 0 AND [LineTotal] >= 0");
             });
 
             entity.HasKey(oi => oi.Id);
@@ -464,38 +549,144 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
         // ── Payment Configuration ───────────────────────────────────────────
         builder.Entity<Payment>(entity =>
         {
-            entity.ToTable("Payments");
+            entity.ToTable("Payments", t =>
+            {
+                t.HasCheckConstraint("CK_Payments_Amount", "[Amount] >= 0");
+                t.HasCheckConstraint("CK_Payments_Method", "[Method] IN ('VNPAY', 'COD')");
+                t.HasCheckConstraint(
+                    "CK_Payments_Status",
+                    "[Status] IN ('PENDING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED')");
+            });
+
             entity.HasKey(p => p.Id);
 
-            entity.Property(p => p.Provider)
+            entity.Property(p => p.OrderId)
+                .IsRequired();
+
+            entity.HasIndex(p => p.OrderId)
+                .IsUnique()
+                .HasDatabaseName("UQ_Payments_OrderId");
+
+            entity.Property(p => p.Method)
                 .IsRequired()
-                .HasMaxLength(50);
-
-            entity.Property(p => p.ProviderTransactionId)
-                .HasMaxLength(100);
-
-            entity.Property(p => p.IdempotencyKey)
-                .HasMaxLength(100);
+                .HasConversion(paymentMethodConverter)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue(PaymentMethod.Vnpay);
 
             entity.Property(p => p.Amount)
-                .HasPrecision(18, 2);
+                .IsRequired();
 
-            entity.Property(p => p.PaymentStatus)
-                .HasConversion<string>()
-                .HasMaxLength(30);
+            entity.Property(p => p.Status)
+                .IsRequired()
+                .HasConversion(paymentStatusConverter)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue(PaymentStatus.Pending);
 
-            entity.HasIndex(p => p.ProviderTransactionId)
-                .IsUnique()
-                .HasFilter("[ProviderTransactionId] IS NOT NULL");
+            entity.Property(p => p.RequiresReview)
+                .IsRequired()
+                .HasDefaultValue(false);
 
-            entity.HasIndex(p => p.IdempotencyKey)
-                .IsUnique()
-                .HasFilter("[IdempotencyKey] IS NOT NULL");
+            entity.Property(p => p.PaidAt);
+
+            entity.Property(p => p.CreatedAt)
+                .IsRequired();
+
+            entity.Property(p => p.UpdatedAt)
+                .IsRequired();
 
             entity.HasOne(p => p.Order)
-                .WithMany(o => o.Payments)
-                .HasForeignKey(p => p.OrderId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .WithOne(o => o.Payment)
+                .HasForeignKey<Payment>(p => p.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── SystemSetting Configuration ─────────────────────────────────────
+        builder.Entity<SystemSetting>(entity =>
+        {
+            entity.ToTable("SystemSettings");
+
+            entity.HasKey(s => s.Key);
+
+            entity.Property(s => s.Key)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(false);
+
+            entity.Property(s => s.Value)
+                .IsRequired()
+                .HasMaxLength(500);
+
+            entity.Property(s => s.Description)
+                .HasMaxLength(255);
+
+            entity.Property(s => s.UpdatedBy);
+
+            entity.Property(s => s.UpdatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasOne(s => s.Updater)
+                .WithMany()
+                .HasForeignKey(s => s.UpdatedBy)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
+
+    private static string OrderStatusToString(OrderStatus status) => status switch
+    {
+        OrderStatus.PendingPayment => "PENDING_PAYMENT",
+        OrderStatus.Confirmed => "CONFIRMED",
+        OrderStatus.Processing => "PROCESSING",
+        OrderStatus.Shipping => "SHIPPING",
+        OrderStatus.Completed => "COMPLETED",
+        OrderStatus.Cancelled => "CANCELLED",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
+    };
+
+    private static OrderStatus ParseOrderStatus(string value) => value switch
+    {
+        "PENDING_PAYMENT" => OrderStatus.PendingPayment,
+        "CONFIRMED" => OrderStatus.Confirmed,
+        "PROCESSING" => OrderStatus.Processing,
+        "SHIPPING" => OrderStatus.Shipping,
+        "COMPLETED" => OrderStatus.Completed,
+        "CANCELLED" => OrderStatus.Cancelled,
+        _ => throw new InvalidOperationException($"Unknown OrderStatus value '{value}'.")
+    };
+
+    private static string PaymentStatusToString(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Pending => "PENDING",
+        PaymentStatus.Paid => "PAID",
+        PaymentStatus.Failed => "FAILED",
+        PaymentStatus.Cancelled => "CANCELLED",
+        PaymentStatus.Expired => "EXPIRED",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
+    };
+
+    private static PaymentStatus ParsePaymentStatus(string value) => value switch
+    {
+        "PENDING" => PaymentStatus.Pending,
+        "PAID" => PaymentStatus.Paid,
+        "FAILED" => PaymentStatus.Failed,
+        "CANCELLED" => PaymentStatus.Cancelled,
+        "EXPIRED" => PaymentStatus.Expired,
+        _ => throw new InvalidOperationException($"Unknown PaymentStatus value '{value}'.")
+    };
+
+    private static string PaymentMethodToString(PaymentMethod method) => method switch
+    {
+        PaymentMethod.Vnpay => "VNPAY",
+        PaymentMethod.Cod => "COD",
+        _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
+    };
+
+    private static PaymentMethod ParsePaymentMethod(string value) => value switch
+    {
+        "VNPAY" => PaymentMethod.Vnpay,
+        "COD" => PaymentMethod.Cod,
+        _ => throw new InvalidOperationException($"Unknown PaymentMethod value '{value}'.")
+    };
 }
