@@ -36,6 +36,9 @@ builder.Services.AddScoped<ICartService, CartService>();
 // Register Settings Service
 builder.Services.AddScoped<ISettingsService, SettingsService>();
 
+// Register Order Service
+builder.Services.AddScoped<IOrderService, OrderService>();
+
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

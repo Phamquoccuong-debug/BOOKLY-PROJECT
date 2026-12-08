@@ -1,3 +1,4 @@
+using System.Data;
 using BOOKLY.Api.Data;
 using BOOKLY.Api.DTOs.Cart;
 using BOOKLY.Api.Entities;
@@ -16,6 +17,7 @@ public class CartService : ICartService
 {
     private const string StatusActive = "ACTIVE";
     private const string CartUniqueConstraint = "UQ_Carts_UserId";
+    private const string CartUniqueIndexFallback = "IX_Carts_UserId";
     private const string CartItemUniqueConstraint = "UQ_CartItems_Cart_Book";
 
     private readonly ApplicationDbContext _context;
@@ -125,29 +127,39 @@ public class CartService : ICartService
                 $"Số lượng mỗi sản phẩm trong giỏ phải từ 1 đến {ICartService.MaxQuantityPerCartItem}.");
         }
 
-        var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(dto.BookId, cancellationToken);
-        var maxSafeQtyForPrice = GetMaxSafeQuantityForPrice(bookSnap.UnitPrice);
-        if (dto.Quantity > maxSafeQtyForPrice)
-        {
-            throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
-        }
-
-        if (bookSnap.AvailableStock < dto.Quantity)
-        {
-            throw new CartConflictException(
-                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
-        }
-
         var now = DateTime.UtcNow;
         var cartId = await GetOrCreateCartIdAsync(userId, now, cancellationToken);
-        var maxLimitExistingQty = ICartService.MaxQuantityPerCartItem - dto.Quantity;
-        var maxPriceExistingQty = maxSafeQtyForPrice - dto.Quantity;
-        var maxEffectiveExistingQty = Math.Min(maxLimitExistingQty, maxPriceExistingQty);
-        var maxStockExistingQty = bookSnap.AvailableStock - dto.Quantity;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
         try
         {
+            // Parent-first lock ordering (Carts -> CartItems -> Inventory) prevents deadlocks and race conditions with Checkout.
+            var lockedCartRows = await TouchCartUpdatedAtAsync(cartId, now, cancellationToken);
+            if (lockedCartRows == 0)
+            {
+                throw new CartConflictException("Giỏ hàng hiện không khả dụng. Vui lòng thử lại.");
+            }
+
+            var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(dto.BookId, cancellationToken);
+            var maxSafeQtyForPrice = GetMaxSafeQuantityForPrice(bookSnap.UnitPrice);
+            if (dto.Quantity > maxSafeQtyForPrice)
+            {
+                throw new CartValidationException("Giá trị sản phẩm vượt quá giới hạn tính toán cho phép.");
+            }
+
+            if (bookSnap.AvailableStock < dto.Quantity)
+            {
+                throw new CartConflictException(
+                    $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
+            }
+
+            var maxLimitExistingQty = ICartService.MaxQuantityPerCartItem - dto.Quantity;
+            var maxPriceExistingQty = maxSafeQtyForPrice - dto.Quantity;
+            var maxEffectiveExistingQty = Math.Min(maxLimitExistingQty, maxPriceExistingQty);
+            var maxStockExistingQty = bookSnap.AvailableStock - dto.Quantity;
+
             var updatedRows = await _context.CartItems
                 .Where(ci =>
                     ci.CartId == cartId &&
@@ -236,7 +248,6 @@ public class CartService : ICartService
                 }
             }
 
-            await TouchCartUpdatedAtAsync(cartId, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
@@ -278,20 +289,27 @@ public class CartService : ICartService
         if (!cartId.HasValue)
             throw new CartNotFoundException("Không tìm thấy sản phẩm trong giỏ hàng.");
 
-        var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(bookId, cancellationToken);
-        EnsureLineTotalDoesNotOverflow(bookSnap.UnitPrice, dto.Quantity);
-
-        if (dto.Quantity > bookSnap.AvailableStock)
-        {
-            throw new CartConflictException(
-                $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
-        }
-
         var now = DateTime.UtcNow;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
         try
         {
+            // Parent-first lock ordering (Carts -> CartItems -> Inventory) prevents deadlocks and stale stock checks with Checkout.
+            var lockedCartRows = await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
+            if (lockedCartRows == 0)
+                throw new CartNotFoundException("Không tìm thấy sản phẩm trong giỏ hàng.");
+
+            var bookSnap = await ValidateSellableBookAndGetSnapshotAsync(bookId, cancellationToken);
+            EnsureLineTotalDoesNotOverflow(bookSnap.UnitPrice, dto.Quantity);
+
+            if (dto.Quantity > bookSnap.AvailableStock)
+            {
+                throw new CartConflictException(
+                    $"Số lượng yêu cầu ({dto.Quantity}) vượt quá tồn kho khả dụng ({bookSnap.AvailableStock}).");
+            }
+
             var rowsAffected = await _context.CartItems
                 .Where(ci => ci.CartId == cartId.Value && ci.BookId == bookId)
                 .ExecuteUpdateAsync(setters => setters
@@ -300,7 +318,6 @@ public class CartService : ICartService
             if (rowsAffected == 0)
                 throw new CartNotFoundException($"Không tìm thấy sách ID {bookId} trong giỏ hàng.");
 
-            await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
@@ -334,9 +351,16 @@ public class CartService : ICartService
 
         var now = DateTime.UtcNow;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
         try
         {
+            // Parent-first lock ordering (Carts -> CartItems) prevents deadlocks with Checkout.
+            var lockedCartRows = await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
+            if (lockedCartRows == 0)
+                throw new CartNotFoundException($"Không tìm thấy sách ID {bookId} trong giỏ hàng.");
+
             var rowsDeleted = await _context.CartItems
                 .Where(ci => ci.CartId == cartId.Value && ci.BookId == bookId)
                 .ExecuteDeleteAsync(cancellationToken);
@@ -344,7 +368,6 @@ public class CartService : ICartService
             if (rowsDeleted == 0)
                 throw new CartNotFoundException($"Không tìm thấy sách ID {bookId} trong giỏ hàng.");
 
-            await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
@@ -372,14 +395,20 @@ public class CartService : ICartService
 
         var now = DateTime.UtcNow;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
         try
         {
-            await _context.CartItems
-                .Where(ci => ci.CartId == cartId.Value)
-                .ExecuteDeleteAsync(cancellationToken);
+            // Parent-first lock ordering (Carts -> CartItems) prevents deadlocks with Checkout.
+            var lockedCartRows = await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
+            if (lockedCartRows > 0)
+            {
+                await _context.CartItems
+                    .Where(ci => ci.CartId == cartId.Value)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
 
-            await TouchCartUpdatedAtAsync(cartId.Value, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
@@ -491,7 +520,9 @@ public class CartService : ICartService
             await _context.SaveChangesAsync(cancellationToken);
             return cart.Id;
         }
-        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, CartUniqueConstraint))
+        catch (DbUpdateException ex) when (
+            IsUniqueConstraintViolation(ex, CartUniqueConstraint) ||
+            IsUniqueConstraintViolation(ex, CartUniqueIndexFallback))
         {
             _context.Entry(cart).State = EntityState.Detached;
 
@@ -508,7 +539,7 @@ public class CartService : ICartService
         }
     }
 
-    private Task TouchCartUpdatedAtAsync(
+    private Task<int> TouchCartUpdatedAtAsync(
         long cartId,
         DateTime now,
         CancellationToken cancellationToken)
