@@ -35,10 +35,16 @@ function getSafeRedirectHash(): string {
   const rawRedirect = new URLSearchParams(hash.slice(queryIndex + 1)).get('redirect')?.trim()
   if (!rawRedirect) return '#/discover'
 
-  if (/^#\/[a-zA-Z0-9\-_/?=&%]*$/.test(rawRedirect) && !rawRedirect.startsWith('#//')) {
-    return rawRedirect
+  if (!/^#\/[a-zA-Z0-9\-_/?=&%]*$/.test(rawRedirect) || rawRedirect.startsWith('#//')) {
+    return '#/discover'
   }
-  return '#/discover'
+
+  const normalizedPath = rawRedirect.split('?')[0].toLowerCase()
+  if (normalizedPath === '#/login' || normalizedPath === '#/register') {
+    return '#/discover'
+  }
+
+  return rawRedirect
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────

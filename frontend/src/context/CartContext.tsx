@@ -22,13 +22,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const customerId = isCustomer ? user.userId : null
 
   const [cart, setCart] = useState<Cart>(EMPTY_CART)
+  const [loadedCustomerId, setLoadedCustomerId] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pendingBookIds, setPendingBookIds] = useState<number[]>([])
   const [clearing, setClearing] = useState(false)
 
   const isMountedRef = useRef(true)
+  const sessionVersionRef = useRef(0)
   const fetchIdRef = useRef(0)
+  const mutatingRef = useRef(false)
   const pendingBookIdsRef = useRef<Set<number>>(new Set())
   const clearingRef = useRef(false)
 
@@ -40,15 +43,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshCart = useCallback(async () => {
-    if (!isCustomer) {
+    if (!isCustomer || customerId === null) {
       if (isMountedRef.current) {
         setCart(EMPTY_CART)
+        setLoadedCustomerId(null)
         setLoading(false)
         setError(null)
       }
       return
     }
 
+    const startSession = sessionVersionRef.current
     const reqId = ++fetchIdRef.current
     if (isMountedRef.current) {
       setLoading(true)
@@ -56,7 +61,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     const res = await getCart()
-    if (!isMountedRef.current || reqId !== fetchIdRef.current) return
+    if (
+      !isMountedRef.current ||
+      startSession !== sessionVersionRef.current ||
+      reqId !== fetchIdRef.current
+    ) {
+      return
+    }
 
     if (res.ok) {
       setCart(res.data)
@@ -67,22 +78,55 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } else {
       setError(res.message)
     }
+    setLoadedCustomerId(customerId)
     setLoading(false)
-  }, [isCustomer])
+  }, [isCustomer, customerId])
 
   useEffect(() => {
-    if (customerId === null) {
-      fetchIdRef.current++
-      pendingBookIdsRef.current.clear()
-      clearingRef.current = false
-      return
-    }
+    const activeSession = ++sessionVersionRef.current
+    fetchIdRef.current++
+    mutatingRef.current = false
+    pendingBookIdsRef.current.clear()
+    clearingRef.current = false
 
     let cancelled = false
+
+    if (customerId === null) {
+      void Promise.resolve().then(() => {
+        if (cancelled || !isMountedRef.current || activeSession !== sessionVersionRef.current) {
+          return
+        }
+        setCart(EMPTY_CART)
+        setLoadedCustomerId(null)
+        setLoading(false)
+        setError(null)
+        setPendingBookIds([])
+        setClearing(false)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
     const reqId = ++fetchIdRef.current
     void (async () => {
+      await Promise.resolve()
+      if (cancelled || !isMountedRef.current || activeSession !== sessionVersionRef.current) {
+        return
+      }
+      setLoading(true)
+      setError(null)
+
       const res = await getCart()
-      if (cancelled || !isMountedRef.current || reqId !== fetchIdRef.current) return
+      if (
+        cancelled ||
+        !isMountedRef.current ||
+        activeSession !== sessionVersionRef.current ||
+        reqId !== fetchIdRef.current
+      ) {
+        return
+      }
+
       if (res.ok) {
         setCart(res.data)
         setError(null)
@@ -92,6 +136,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       } else {
         setError(res.message)
       }
+      setLoadedCustomerId(customerId)
       setLoading(false)
     })()
 
@@ -113,24 +158,33 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     async (bookId: number, quantity = 1): Promise<CartActionResult> => {
-      if (!isCustomer) {
+      if (!isCustomer || customerId === null) {
         return {
           ok: false,
           code: 'unauthorized',
           message: 'Vui lòng đăng nhập bằng tài khoản khách hàng để thêm vào giỏ.',
         }
       }
-      if (pendingBookIdsRef.current.has(bookId)) {
-        return { ok: false, message: 'Đang xử lý thao tác trước đó...' }
+      if (mutatingRef.current || clearingRef.current) {
+        return { ok: false, message: 'Đang xử lý thao tác giỏ hàng khác. Vui lòng đợi...' }
       }
 
+      const startSession = sessionVersionRef.current
+      mutatingRef.current = true
+      fetchIdRef.current++
       markBookPending(bookId, true)
+
       try {
         const res = await addCartItem({ bookId, quantity })
-        if (!isMountedRef.current) return { ok: res.ok }
+        if (!isMountedRef.current || startSession !== sessionVersionRef.current) {
+          return { ok: res.ok }
+        }
 
         if (res.ok) {
+          fetchIdRef.current++
           setCart(res.data)
+          setLoadedCustomerId(customerId)
+          setLoading(false)
           setError(null)
           return { ok: true }
         }
@@ -140,32 +194,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
         return { ok: false, code: res.code, message: res.message }
       } finally {
-        markBookPending(bookId, false)
+        if (startSession === sessionVersionRef.current) {
+          mutatingRef.current = false
+          markBookPending(bookId, false)
+        }
       }
     },
-    [isCustomer, refreshCart],
+    [isCustomer, customerId, refreshCart],
   )
 
   const updateQuantity = useCallback(
     async (bookId: number, quantity: number): Promise<CartActionResult> => {
-      if (!isCustomer) {
+      if (!isCustomer || customerId === null) {
         return {
           ok: false,
           code: 'unauthorized',
           message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
         }
       }
-      if (pendingBookIdsRef.current.has(bookId)) {
-        return { ok: false, message: 'Đang cập nhật số lượng...' }
+      if (mutatingRef.current || clearingRef.current) {
+        return { ok: false, message: 'Đang xử lý thao tác giỏ hàng khác. Vui lòng đợi...' }
       }
 
+      const startSession = sessionVersionRef.current
+      mutatingRef.current = true
+      fetchIdRef.current++
       markBookPending(bookId, true)
+
       try {
         const res = await updateCartItem(bookId, { quantity })
-        if (!isMountedRef.current) return { ok: res.ok }
+        if (!isMountedRef.current || startSession !== sessionVersionRef.current) {
+          return { ok: res.ok }
+        }
 
         if (res.ok) {
+          fetchIdRef.current++
           setCart(res.data)
+          setLoadedCustomerId(customerId)
+          setLoading(false)
           setError(null)
           return { ok: true }
         }
@@ -175,32 +241,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
         return { ok: false, code: res.code, message: res.message }
       } finally {
-        markBookPending(bookId, false)
+        if (startSession === sessionVersionRef.current) {
+          mutatingRef.current = false
+          markBookPending(bookId, false)
+        }
       }
     },
-    [isCustomer, refreshCart],
+    [isCustomer, customerId, refreshCart],
   )
 
   const removeFromCart = useCallback(
     async (bookId: number): Promise<CartActionResult> => {
-      if (!isCustomer) {
+      if (!isCustomer || customerId === null) {
         return {
           ok: false,
           code: 'unauthorized',
           message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
         }
       }
-      if (pendingBookIdsRef.current.has(bookId)) {
-        return { ok: false, message: 'Đang xóa sản phẩm...' }
+      if (mutatingRef.current || clearingRef.current) {
+        return { ok: false, message: 'Đang xử lý thao tác giỏ hàng khác. Vui lòng đợi...' }
       }
 
+      const startSession = sessionVersionRef.current
+      mutatingRef.current = true
+      fetchIdRef.current++
       markBookPending(bookId, true)
+
       try {
         const res = await removeCartItem(bookId)
-        if (!isMountedRef.current) return { ok: res.ok }
+        if (!isMountedRef.current || startSession !== sessionVersionRef.current) {
+          return { ok: res.ok }
+        }
 
         if (res.ok) {
+          fetchIdRef.current++
           setCart(res.data)
+          setLoadedCustomerId(customerId)
+          setLoading(false)
           setError(null)
           return { ok: true }
         }
@@ -210,46 +288,62 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
         return { ok: false, code: res.code, message: res.message }
       } finally {
-        markBookPending(bookId, false)
+        if (startSession === sessionVersionRef.current) {
+          mutatingRef.current = false
+          markBookPending(bookId, false)
+        }
       }
     },
-    [isCustomer, refreshCart],
+    [isCustomer, customerId, refreshCart],
   )
 
   const clearCart = useCallback(async (): Promise<CartActionResult> => {
-    if (!isCustomer) {
+    if (!isCustomer || customerId === null) {
       return {
         ok: false,
         code: 'unauthorized',
         message: 'Vui lòng đăng nhập bằng tài khoản khách hàng.',
       }
     }
-    if (clearingRef.current) {
-      return { ok: false, message: 'Đang xóa giỏ hàng...' }
+    if (mutatingRef.current || clearingRef.current || pendingBookIdsRef.current.size > 0) {
+      return { ok: false, message: 'Đang xử lý thao tác giỏ hàng khác. Vui lòng đợi...' }
     }
 
+    const startSession = sessionVersionRef.current
+    mutatingRef.current = true
     clearingRef.current = true
+    fetchIdRef.current++
     if (isMountedRef.current) setClearing(true)
+
     try {
       const res = await clearCartApi()
-      if (!isMountedRef.current) return { ok: res.ok }
+      if (!isMountedRef.current || startSession !== sessionVersionRef.current) {
+        return { ok: res.ok }
+      }
 
       if (res.ok) {
+        fetchIdRef.current++
         setCart(res.data)
+        setLoadedCustomerId(customerId)
+        setLoading(false)
         setError(null)
         return { ok: true }
       }
 
       return { ok: false, code: res.code, message: res.message }
     } finally {
-      clearingRef.current = false
-      if (isMountedRef.current) setClearing(false)
+      if (startSession === sessionVersionRef.current) {
+        mutatingRef.current = false
+        clearingRef.current = false
+        if (isMountedRef.current) setClearing(false)
+      }
     }
-  }, [isCustomer])
+  }, [isCustomer, customerId])
 
-  const visibleCart = isCustomer ? cart : EMPTY_CART
-  const visibleLoading = isCustomer ? loading : false
-  const visibleError = isCustomer ? error : null
+  const isInitialCustomerLoad = customerId !== null && loadedCustomerId !== customerId
+  const visibleCart = isCustomer && !isInitialCustomerLoad ? cart : EMPTY_CART
+  const visibleLoading = isCustomer ? loading || isInitialCustomerLoad : false
+  const visibleError = isCustomer && !isInitialCustomerLoad ? error : null
 
   return (
     <CartContext.Provider

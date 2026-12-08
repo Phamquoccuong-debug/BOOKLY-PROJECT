@@ -309,14 +309,14 @@ export function CartPage() {
                     </button>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(true)}
-                    disabled={clearing}
-                    className="text-xs font-semibold text-[#25272B]/55 hover:text-[#F4775B] transition-colors cursor-pointer"
-                  >
-                    Xóa tất cả
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(true)}
+                      disabled={clearing || pendingBookIds.length > 0}
+                      className="text-xs font-semibold text-[#25272B]/55 hover:text-[#F4775B] disabled:opacity-45 transition-colors cursor-pointer"
+                    >
+                      Xóa tất cả
+                    </button>
                 )}
               </div>
 
@@ -325,7 +325,7 @@ export function CartPage() {
                   <CartItem
                     key={item.bookId}
                     item={item}
-                    pending={pendingBookIds.includes(item.bookId)}
+                    pending={clearing || pendingBookIds.includes(item.bookId)}
                     onUpdateQuantity={handleUpdateQuantity}
                     onRemove={handleRemove}
                   />
