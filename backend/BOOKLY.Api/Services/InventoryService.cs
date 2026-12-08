@@ -201,6 +201,8 @@ public class InventoryService : IInventoryService
             {
                 BookId = bookId,
                 ChangeQty = dto.ImportQuantity,
+                QuantityOnHandChange = dto.ImportQuantity,
+                QuantityReservedChange = 0,
                 Reason = ReasonImport,
                 OrderId = null,
                 CreatedBy = actorUserId,
@@ -290,6 +292,8 @@ public class InventoryService : IInventoryService
             {
                 BookId = bookId,
                 ChangeQty = changeQty,
+                QuantityOnHandChange = changeQty,
+                QuantityReservedChange = 0,
                 Reason = ReasonAdjust,
                 OrderId = null,
                 CreatedBy = actorUserId,

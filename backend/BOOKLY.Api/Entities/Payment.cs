@@ -12,6 +12,7 @@ public class Payment
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation property (1-to-1 with Order)
+    // Navigation properties
     public virtual Order Order { get; set; } = null!;
+    public virtual ICollection<PaymentTransaction> Transactions { get; set; } = new List<PaymentTransaction>();
 }

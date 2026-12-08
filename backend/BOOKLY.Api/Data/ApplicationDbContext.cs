@@ -25,6 +25,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -599,6 +600,88 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.HasOne(p => p.Order)
                 .WithOne(o => o.Payment)
                 .HasForeignKey<Payment>(p => p.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── PaymentTransaction Configuration ────────────────────────────────
+        builder.Entity<PaymentTransaction>(entity =>
+        {
+            entity.ToTable("PaymentTransactions", t =>
+            {
+                t.HasCheckConstraint("CK_PaymentTransactions_Amount", "[Amount] >= 0");
+                t.HasCheckConstraint(
+                    "CK_PaymentTransactions_RawResponse",
+                    "[RawResponse] IS NULL OR ISJSON([RawResponse]) = 1");
+                t.HasCheckConstraint(
+                    "CK_PaymentTransactions_Status",
+                    "[Status] IN ('PENDING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED')");
+            });
+
+            entity.HasKey(pt => pt.Id);
+
+            entity.Property(pt => pt.PaymentId)
+                .IsRequired();
+
+            entity.Property(pt => pt.TxnRef)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(false);
+
+            entity.HasIndex(pt => pt.TxnRef)
+                .IsUnique()
+                .HasDatabaseName("UQ_PaymentTransactions_TxnRef");
+
+            entity.Property(pt => pt.Gateway)
+                .IsRequired()
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue("VNPAY");
+
+            entity.Property(pt => pt.Amount)
+                .IsRequired();
+
+            entity.Property(pt => pt.Status)
+                .IsRequired()
+                .HasConversion(paymentStatusConverter)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue(PaymentStatus.Pending);
+
+            entity.Property(pt => pt.GatewayTxnNo)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+
+            entity.HasIndex(pt => pt.GatewayTxnNo)
+                .HasFilter("[GatewayTxnNo] IS NOT NULL")
+                .HasDatabaseName("IX_PaymentTransactions_GatewayTxnNo");
+
+            entity.Property(pt => pt.BankCode)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+
+            entity.Property(pt => pt.ResponseCode)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+
+            entity.Property(pt => pt.IsSignatureValid);
+
+            entity.Property(pt => pt.RawResponse);
+
+            entity.Property(pt => pt.ExpiredAt);
+
+            entity.Property(pt => pt.CompletedAt);
+
+            entity.Property(pt => pt.CreatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasIndex(pt => pt.PaymentId)
+                .HasDatabaseName("IX_PaymentTransactions_PaymentId");
+
+            entity.HasOne(pt => pt.Payment)
+                .WithMany(p => p.Transactions)
+                .HasForeignKey(pt => pt.PaymentId)
+                .HasConstraintName("FK_PaymentTransactions_Payments")
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

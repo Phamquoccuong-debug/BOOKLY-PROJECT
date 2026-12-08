@@ -656,6 +656,97 @@ namespace BOOKLY.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BOOKLY.Api.Entities.PaymentTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("BankCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("ExpiredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("VNPAY");
+
+                    b.Property<string>("GatewayTxnNo")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<bool?>("IsSignatureValid")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("PaymentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RawResponse")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ResponseCode")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("PENDING");
+
+                    b.Property<string>("TxnRef")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GatewayTxnNo")
+                        .HasDatabaseName("IX_PaymentTransactions_GatewayTxnNo")
+                        .HasFilter("[GatewayTxnNo] IS NOT NULL");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("IX_PaymentTransactions_PaymentId");
+
+                    b.HasIndex("TxnRef")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_PaymentTransactions_TxnRef");
+
+                    b.ToTable("PaymentTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentTransactions_Amount", "[Amount] >= 0");
+
+                            t.HasCheckConstraint("CK_PaymentTransactions_RawResponse", "[RawResponse] IS NULL OR ISJSON([RawResponse]) = 1");
+
+                            t.HasCheckConstraint("CK_PaymentTransactions_Status", "[Status] IN ('PENDING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED')");
+                        });
+                });
+
             modelBuilder.Entity("BOOKLY.Api.Entities.Publisher", b =>
                 {
                     b.Property<int>("Id")
@@ -952,6 +1043,18 @@ namespace BOOKLY.Api.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("BOOKLY.Api.Entities.PaymentTransaction", b =>
+                {
+                    b.HasOne("BOOKLY.Api.Entities.Payment", "Payment")
+                        .WithMany("Transactions")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_PaymentTransactions_Payments");
+
+                    b.Navigation("Payment");
+                });
+
             modelBuilder.Entity("BOOKLY.Api.Entities.SystemSetting", b =>
                 {
                     b.HasOne("BOOKLY.Api.Entities.ApplicationUser", "Updater")
@@ -1053,6 +1156,11 @@ namespace BOOKLY.Api.Migrations
                     b.Navigation("OrderItems");
 
                     b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("BOOKLY.Api.Entities.Payment", b =>
+                {
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("BOOKLY.Api.Entities.Publisher", b =>
