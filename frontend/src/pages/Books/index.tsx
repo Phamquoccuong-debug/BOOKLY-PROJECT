@@ -8,20 +8,29 @@ import { BookGrid } from './components/BookGrid'
 
 interface BooksPageProps {
   initialCategorySlug?: string
+  initialSearchQuery?: string
 }
 
 const PAGE_SIZE = 12
 
-export function BooksPage({ initialCategorySlug }: BooksPageProps) {
-  const [searchInput, setSearchInput] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+export function BooksPage({ initialCategorySlug, initialSearchQuery }: BooksPageProps) {
+  const [searchInput, setSearchInput] = useState(initialSearchQuery ?? '')
+  const [debouncedSearch, setDebouncedSearch] = useState((initialSearchQuery ?? '').trim())
   const selectedCategorySlug = initialCategorySlug ?? null
   const [prevCategorySlug, setPrevCategorySlug] = useState(initialCategorySlug)
+  const [prevSearchQuery, setPrevSearchQuery] = useState(initialSearchQuery)
   const [sortOption, setSortOption] = useState<BookSortOption>('newest')
   const [page, setPage] = useState(1)
 
   if (prevCategorySlug !== initialCategorySlug) {
     setPrevCategorySlug(initialCategorySlug)
+    setPage(1)
+  }
+
+  if (prevSearchQuery !== initialSearchQuery) {
+    setPrevSearchQuery(initialSearchQuery)
+    setSearchInput(initialSearchQuery ?? '')
+    setDebouncedSearch((initialSearchQuery ?? '').trim())
     setPage(1)
   }
 
@@ -34,7 +43,6 @@ export function BooksPage({ initialCategorySlug }: BooksPageProps) {
   const [loadingBooks, setLoadingBooks] = useState(true)
   const [booksError, setBooksError] = useState<string | null>(null)
 
-  // Debounce keyword search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim())
@@ -43,7 +51,6 @@ export function BooksPage({ initialCategorySlug }: BooksPageProps) {
     return () => clearTimeout(timer)
   }, [searchInput])
 
-  // Load active categories once
   useEffect(() => {
     let isMounted = true
     async function loadCategories() {
@@ -132,8 +139,8 @@ export function BooksPage({ initialCategorySlug }: BooksPageProps) {
     setDebouncedSearch('')
     setSortOption('newest')
     setPage(1)
-    if (selectedCategorySlug !== null) {
-      handleSelectCategory(null)
+    if (selectedCategorySlug !== null || initialSearchQuery) {
+      window.location.hash = '#/books'
     }
   }
 
@@ -143,79 +150,51 @@ export function BooksPage({ initialCategorySlug }: BooksPageProps) {
     sortOption !== 'newest'
 
   return (
-    <main className="flex-1 w-full bg-[#FFF8EF] py-12 sm:py-16 md:py-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
-        {/* PAGE HEADER */}
-        <div className="max-w-2xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#F4775B]/25">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#F4775B]" aria-hidden="true" />
-            <p className="text-xs font-bold tracking-widest text-[#F4775B] uppercase">
-              THE BOOK COLLECTION • BỘ SƯU TẬP SÁCH
+    <main className="flex-1 w-full bg-[#F8F8F5] py-10 sm:py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+        {/* Swiss Page Header */}
+        <div className="pb-6 border-b-[1.5px] border-[#111111] grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+          <div className="lg:col-span-7 space-y-2">
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#555550]">
+              CATALOG / MỤC LỤC SÁCH
+            </p>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black uppercase text-[#111111] tracking-tight leading-none">
+              Tủ sách BOOKLY
+            </h1>
+            <p className="text-sm text-[#555550] leading-relaxed">
+              Tìm kiếm theo tên sách, mã ISBN hoặc tác giả và lọc trực tiếp theo thể loại.
             </p>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#25272B] tracking-tight leading-tight">
-            Khám phá tủ sách BOOKLY.
-          </h1>
-
-          <p className="text-sm sm:text-base text-[#25272B]/80 leading-relaxed">
-            Tìm kiếm theo tên sách, ISBN hoặc tác giả và lọc theo thể loại từ dữ liệu cửa hàng.
-          </p>
-        </div>
-
-        {/* SEARCH BAR */}
-        <div className="relative max-w-xl">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#25272B]/50">
-            <svg
-              className="w-5 h-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+          {/* Search Input */}
+          <div className="lg:col-span-5">
+            <div className="relative flex items-stretch">
+              <input
+                id="catalog-search"
+                name="catalogSearch"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm theo tên sách, ISBN hoặc tác giả..."
+                aria-label="Tìm kiếm sách theo tên, ISBN hoặc tác giả"
+                className="w-full px-4 py-3 pr-10 text-sm bg-white text-[#111111] placeholder:text-[#6B6A65] border-[1.5px] border-[#111111] rounded-none focus:outline-hidden focus:border-[#D9381E]"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="absolute inset-y-0 right-0 px-3 font-mono text-xs font-bold text-[#555550] hover:text-[#D9381E] cursor-pointer"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                >
+                  [×]
+                </button>
+              )}
+            </div>
           </div>
-
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo tên sách, ISBN hoặc tên tác giả..."
-            className="w-full pl-11 pr-10 py-3 text-sm sm:text-base bg-white text-[#25272B] placeholder:text-[#25272B]/45 rounded-2xl border border-[#E8DFC9] focus:outline-hidden focus:border-[#3457E5] focus:ring-2 focus:ring-[#3457E5]/20 shadow-2xs transition-all"
-            aria-label="Tìm kiếm sách theo tên, ISBN hoặc tác giả"
-          />
-
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput('')}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#25272B]/50 hover:text-[#25272B] cursor-pointer"
-              aria-label="Xóa từ khóa tìm kiếm"
-            >
-              <svg
-                className="w-4 h-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          )}
         </div>
 
-        {/* 2-COLUMN LAYOUT: SIDEBAR (FILTERS) + GRID (SORT & BOOKS) */}
+        {/* 2-Column Layout: Filter Rail + Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* CATEGORY FILTER SIDEBAR */}
           <aside className="lg:col-span-3 w-full" aria-label="Lọc theo danh mục">
             <BookFilters
               categories={categories}
@@ -225,7 +204,6 @@ export function BooksPage({ initialCategorySlug }: BooksPageProps) {
             />
           </aside>
 
-          {/* MAIN PRODUCT GRID & CONTROLS */}
           <section className="lg:col-span-9 w-full" aria-label="Danh sách sách">
             <BookGrid
               books={books}

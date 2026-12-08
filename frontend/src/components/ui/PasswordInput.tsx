@@ -14,19 +14,20 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
     <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block text-sm font-semibold text-[#25272B]"
+        className="block text-xs font-medium tracking-wide text-[#1A1A1A]"
       >
         {label}
       </label>
       <div className="relative">
         <input
           id={id}
+          name={id}
           type={visible ? 'text' : 'password'}
-          autoComplete={id === 'password' ? 'current-password' : 'new-password'}
-          className={`w-full px-4 py-3 pr-11 rounded-xl border text-sm text-[#25272B] bg-white placeholder:text-[#25272B]/40 focus:outline-none focus:ring-2 transition-all ${
+          autoComplete={id.includes('login') ? 'current-password' : 'new-password'}
+          className={`w-full px-3.5 py-3 pr-11 rounded-none border text-sm text-[#1A1A1A] bg-[#FAF9F6] placeholder:text-[#8C8880] focus:outline-hidden focus:bg-white transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
             error
-              ? 'border-[#F4775B] focus:ring-[#F4775B]/25 focus:border-[#F4775B]'
-              : 'border-[#E8DFC9] focus:ring-[#3457E5]/20 focus:border-[#3457E5]'
+              ? 'border-[#B9382C] focus:border-[#B9382C]'
+              : 'border-[#D8D4CC] focus:border-[#1F4E3D]'
           }`}
           aria-invalid={error ? 'true' : 'false'}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -36,16 +37,16 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          className="absolute inset-y-0 right-0 flex items-center px-3 text-[#25272B]/45 hover:text-[#3457E5] transition-colors"
+          className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#7A776F] hover:text-[#1A1A1A] transition-colors cursor-pointer"
           tabIndex={-1}
         >
           {visible ? (
             <svg
-              className="w-4.5 h-4.5"
+              className="w-4 h-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -56,11 +57,11 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
             </svg>
           ) : (
             <svg
-              className="w-4.5 h-4.5"
+              className="w-4 h-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -72,16 +73,10 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
         </button>
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-[#F4775B] font-medium flex items-center gap-1">
-          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
+        <p id={`${id}-error`} role="alert" className="text-xs text-[#B9382C] leading-snug">
           {error}
         </p>
       )}
     </div>
   )
 }
-

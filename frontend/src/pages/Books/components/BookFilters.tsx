@@ -15,46 +15,50 @@ export function BookFilters({
 }: BookFiltersProps) {
   return (
     <div className="space-y-4">
-      {/* DESKTOP & TABLET SIDEBAR / LIST */}
-      <div className="hidden lg:block bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-5 space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-[#25272B] pb-2 border-b border-[#E8DFC9]/70">
-          Categories • Thể loại
-        </h3>
+      {/* Desktop Ruled Sidebar */}
+      <div className="hidden lg:block bg-white border border-[#111111]">
+        <div className="px-4 py-3 border-b border-[#111111] bg-[#F0EFEA] font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]">
+          Thể loại
+        </div>
 
         {loading ? (
-          <div className="space-y-2 animate-pulse" aria-hidden="true">
-            <div className="h-10 rounded-xl bg-[#E8DFC9]/50" />
-            <div className="h-10 rounded-xl bg-[#E8DFC9]/40" />
-            <div className="h-10 rounded-xl bg-[#E8DFC9]/40" />
+          <div className="p-4 space-y-2 animate-pulse" aria-hidden="true">
+            <div className="h-9 bg-[#E6E4DC]" />
+            <div className="h-9 bg-[#ECEAE3]" />
+            <div className="h-9 bg-[#ECEAE3]" />
           </div>
         ) : (
-          <div className="space-y-1">
+          <div className="divide-y divide-[#D4D1C7]">
             <button
               type="button"
               onClick={() => onSelectCategory(null)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left cursor-pointer ${
+              className={`w-full flex items-center justify-between px-4 py-3 text-xs font-bold uppercase tracking-wider text-left transition-colors cursor-pointer ${
                 selectedCategorySlug === null
-                  ? 'bg-[#3457E5] text-white shadow-xs'
-                  : 'text-[#25272B]/80 hover:bg-[#FFF8EF] hover:text-[#3457E5]'
+                  ? 'bg-[#111111] text-[#F8F8F5]'
+                  : 'text-[#111111] hover:bg-[#F0EFEA]'
               }`}
             >
               <span>Tất cả sách</span>
+              <span className="font-mono text-[10px]">00</span>
             </button>
 
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const isSelected = selectedCategorySlug === cat.slug
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => onSelectCategory(cat.slug)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-left transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#3457E5] text-white shadow-xs'
-                      : 'text-[#25272B]/80 hover:bg-[#FFF8EF] hover:text-[#3457E5]'
+                      ? 'bg-[#111111] text-[#F8F8F5]'
+                      : 'text-[#111111] hover:bg-[#F0EFEA]'
                   }`}
                 >
                   <span className="truncate">{cat.name}</span>
+                  <span className={`font-mono text-[10px] ${isSelected ? 'text-[#D9381E]' : 'text-[#6B6A65]'}`}>
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
                 </button>
               )
             })}
@@ -62,19 +66,19 @@ export function BookFilters({
         )}
       </div>
 
-      {/* MOBILE HORIZONTALLY SCROLLABLE CHIPS */}
-      <div className="lg:hidden w-full overflow-x-auto pb-2 scrollbar-none">
+      {/* Mobile Scrollable Strip */}
+      <div className="lg:hidden w-full overflow-x-auto pb-1">
         <div className="flex items-center gap-2 whitespace-nowrap min-w-max">
           <button
             type="button"
             onClick={() => onSelectCategory(null)}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
               selectedCategorySlug === null
-                ? 'bg-[#3457E5] text-white shadow-xs'
-                : 'bg-[#FFFDF9] text-[#25272B]/80 border border-[#E8DFC9] hover:border-[#3457E5]'
+                ? 'bg-[#111111] border-[#111111] text-[#F8F8F5]'
+                : 'bg-white border-[#111111] text-[#111111]'
             }`}
           >
-            <span>Tất cả sách</span>
+            Tất cả
           </button>
 
           {categories.map((cat) => {
@@ -84,13 +88,13 @@ export function BookFilters({
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCategory(cat.slug)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3.5 py-2 text-xs font-semibold border transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#3457E5] text-white shadow-xs'
-                    : 'bg-[#FFFDF9] text-[#25272B]/80 border border-[#E8DFC9] hover:border-[#3457E5]'
+                    ? 'bg-[#111111] border-[#111111] text-[#F8F8F5]'
+                    : 'bg-white border-[#D4D1C7] text-[#111111] hover:border-[#111111]'
                 }`}
               >
-                <span>{cat.name}</span>
+                {cat.name}
               </button>
             )
           })}

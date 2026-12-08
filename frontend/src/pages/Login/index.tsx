@@ -5,8 +5,6 @@ import { PasswordInput } from '../../components/ui/PasswordInput'
 import { AuthBookShowcase } from '../../components/auth/AuthBookShowcase'
 import type { AuthResult } from '../../types/auth'
 
-// ─── Validation helpers ───────────────────────────────────────────────────────
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface LoginErrors {
@@ -17,12 +15,12 @@ interface LoginErrors {
 function validate(email: string, password: string): LoginErrors {
   const errors: LoginErrors = {}
   if (!email.trim()) {
-    errors.email = 'Vui lòng nhập email. • Email is required.'
+    errors.email = 'Vui lòng nhập địa chỉ email.'
   } else if (!EMAIL_RE.test(email.trim())) {
-    errors.email = 'Địa chỉ email không hợp lệ. • Invalid email address.'
+    errors.email = 'Địa chỉ email không đúng định dạng.'
   }
   if (!password) {
-    errors.password = 'Vui lòng nhập mật khẩu. • Password is required.'
+    errors.password = 'Vui lòng nhập mật khẩu.'
   }
   return errors
 }
@@ -47,8 +45,6 @@ function getSafeRedirectHash(): string {
   return rawRedirect
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export function LoginPage() {
   const { refreshUser } = useAuth()
   const [email, setEmail] = useState('')
@@ -64,7 +60,7 @@ export function LoginPage() {
     if (redirecting) {
       timer = setTimeout(() => {
         window.location.hash = getSafeRedirectHash()
-      }, 1200)
+      }, 1000)
     }
     return () => {
       if (timer) clearTimeout(timer)
@@ -88,13 +84,12 @@ export function LoginPage() {
       })
 
       if (result.status === 'success') {
-        // Fetch full verified user profile via /me before declaring authenticated state
         const verifiedUser = await refreshUser()
         if (!verifiedUser) {
           setApiResult({
             status: 'server_error',
             message:
-              'Đăng nhập thành công nhưng không thể xác thực thông tin tài khoản qua phiên làm việc. Vui lòng thử lại. • Login succeeded but failed to verify profile session.',
+              'Đăng nhập thành công nhưng không thể xác thực phiên tài khoản. Vui lòng thử lại.',
           })
           return
         }
@@ -112,239 +107,172 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex-1 w-full bg-[#FFF8EF] py-8 sm:py-12 lg:py-16 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-      <div className="w-full max-w-5xl mx-auto">
-        {/* Split-screen container */}
-        <div className="bg-white rounded-3xl sm:rounded-4xl border border-[#E8DFC9] shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-2">
-          {/* ── LEFT COLUMN: Form ────────────────────────────────────────── */}
-          <div className="p-7 sm:p-10 lg:p-12 xl:p-14 flex flex-col justify-between space-y-8 bg-white">
-            {/* Top: BOOKLY Logo */}
-            <div className="flex items-center justify-between">
-              <a
-                href="#/discover"
-                className="flex items-center gap-2.5 group focus:outline-hidden focus:ring-2 focus:ring-[#3457E5]/40 rounded-lg p-1 transition-transform"
-                aria-label="Trang chủ BOOKLY"
-              >
-                <div className="w-8 h-8 rounded-lg border-2 border-[#3457E5] bg-white flex items-center justify-center text-[#3457E5] shadow-xs group-hover:-rotate-3 transition-transform duration-200">
-                  <svg
-                    className="w-4 h-4"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#3457E5"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+    <main className="flex-1 w-full min-h-screen bg-[#FAF9F6] text-[#1A1A1A] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left column: Serene minimalist form */}
+      <div className="lg:col-span-6 bg-white lg:border-r border-[#E5E2DC] px-6 sm:px-12 lg:px-16 xl:px-24 py-8 sm:py-10 flex flex-col justify-between">
+        {/* Top bar */}
+        <header className="flex items-center justify-between pb-6 border-b border-[#ECE9E2]">
+          <a
+            href="#/discover"
+            className="font-serif text-lg sm:text-xl tracking-[0.22em] font-semibold text-[#1A1A1A] hover:text-[#1F4E3D] transition-colors"
+            aria-label="Trang chủ BOOKLY"
+          >
+            BOOKLY
+          </a>
+
+          <a
+            href="#/books"
+            className="text-xs font-medium text-[#6B6860] hover:text-[#1A1A1A] border-b border-transparent hover:border-[#1A1A1A] pb-0.5 transition-colors"
+          >
+            Về kệ sách &rarr;
+          </a>
+        </header>
+
+        {/* Center form container */}
+        <div className="my-auto py-10 w-full max-w-sm mx-auto space-y-7">
+          <div className="space-y-2">
+            <p className="text-[11px] font-mono tracking-[0.18em] uppercase text-[#6B6860]">
+              Tài khoản thành viên
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#1A1A1A] tracking-tight">
+              Đăng nhập
+            </h1>
+            <p className="text-sm text-[#5C5952] leading-relaxed">
+              Tiếp tục quản lý giỏ hàng và đơn sách của bạn.
+            </p>
+          </div>
+
+          {apiResult && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`px-4 py-3.5 border text-xs sm:text-sm space-y-2 ${
+                apiResult.status === 'success'
+                  ? 'bg-[#EEF5F1] border-[#1F4E3D]/35 text-[#1F4E3D]'
+                  : apiResult.status === 'account_locked' || apiResult.status === 'not_connected'
+                    ? 'bg-[#FAF6EC] border-[#B88B2E]/45 text-[#6E510F]'
+                    : 'bg-[#FDF4F3] border-[#B9382C]/40 text-[#9B291E]'
+              }`}
+            >
+              <p className="font-medium leading-relaxed">{apiResult.message}</p>
+              {redirecting && (
+                <p className="text-xs opacity-80">Đang chuyển hướng về cửa hàng...</p>
+              )}
+              {apiResult.errors && apiResult.errors.length > 0 && (
+                <ul className="list-disc list-inside text-xs space-y-0.5 opacity-90">
+                  {apiResult.errors.map((err, idx) => (
+                    <li key={idx}>{err}</li>
+                  ))}
+                </ul>
+              )}
+              {apiResult.status === 'success' && (
+                <div className="pt-1">
+                  <a
+                    href="#/discover"
+                    className="inline-block text-xs font-semibold underline underline-offset-4"
                   >
-                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-                    <path d="M6 2v20" />
-                    <path d="M12 2v7l2.5-2 2.5 2V2" fill="#F4775B" stroke="#F4775B" strokeWidth="1.2" />
-                  </svg>
-                </div>
-                <div className="flex items-baseline tracking-tight">
-                  <span className="text-xl font-black text-[#3457E5] tracking-tighter">
-                    BOOKLY
-                  </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F4775B] ml-1 mb-1" aria-hidden="true" />
-                </div>
-              </a>
-
-              <a
-                href="#/books"
-                className="text-xs font-semibold text-[#25272B]/60 hover:text-[#3457E5] transition-colors"
-              >
-                Browse Books →
-              </a>
-            </div>
-
-            {/* Middle: Header & Form */}
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h1
-                  className="text-3xl sm:text-4xl font-black text-[#25272B] tracking-tight leading-tight"
-                  style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
-                >
-                  Welcome Back
-                </h1>
-                <p className="text-sm sm:text-base text-[#25272B]/65 font-medium leading-relaxed">
-                  Sign in to continue your reading journey.
-                </p>
-              </div>
-
-              {/* API notice */}
-              {apiResult && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={`flex flex-col gap-2 px-4 py-3.5 rounded-xl border text-sm font-medium ${
-                    apiResult.status === 'success'
-                      ? 'bg-[#B9DDCC]/25 border-[#B9DDCC] text-[#1E4D38]'
-                      : apiResult.status === 'account_locked'
-                        ? 'bg-[#F5D66B]/25 border-[#F5D66B] text-[#5A4200]'
-                        : apiResult.status === 'not_connected'
-                          ? 'bg-[#F5D66B]/20 border-[#F5D66B] text-[#5A4200]'
-                          : 'bg-[#F4775B]/10 border-[#F4775B]/40 text-[#C0421F]'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 text-base leading-none" aria-hidden="true">
-                      {apiResult.status === 'success'
-                        ? '✓'
-                        : apiResult.status === 'account_locked'
-                          ? '🔒'
-                          : apiResult.status === 'not_connected'
-                            ? '⚠️'
-                            : '✕'}
-                    </span>
-                    <div className="flex-1 space-y-1.5">
-                      <p className="text-xs sm:text-sm font-semibold">{apiResult.message}</p>
-                      {redirecting && (
-                        <p className="text-xs opacity-80 flex items-center gap-1.5 font-medium">
-                          <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-                            <path d="M12 2a10 10 0 0 1 10 10" />
-                          </svg>
-                          <span>Đang chuyển hướng về trang chủ... • Redirecting to home...</span>
-                        </p>
-                      )}
-                      {apiResult.errors && apiResult.errors.length > 0 && (
-                        <ul className="list-disc list-inside text-xs space-y-0.5 opacity-90 pl-1">
-                          {apiResult.errors.map((err, idx) => (
-                            <li key={idx}>{err}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {apiResult.status === 'success' && (
-                        <div className="pt-1.5">
-                          <a
-                            href="#/discover"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3457E5] text-white text-xs font-bold hover:bg-[#2844BC] shadow-xs transition-colors"
-                          >
-                            <span>Khám phá sách ngay • Browse books now</span>
-                            <span>→</span>
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                    Vào trang chủ ngay &rarr;
+                  </a>
                 </div>
               )}
-
-              {/* Form */}
-              <form onSubmit={handleSubmit} noValidate className="space-y-4">
-                {/* Email */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="login-email"
-                    className="block text-sm font-semibold text-[#25272B]"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    disabled={submitting || redirecting}
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value)
-                      if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }))
-                    }}
-                    placeholder="name@example.com"
-                    aria-invalid={errors.email ? 'true' : 'false'}
-                    aria-describedby={errors.email ? 'login-email-error' : undefined}
-                    className={`w-full px-4 py-3 rounded-xl border text-sm text-[#25272B] bg-white placeholder:text-[#25272B]/40 focus:outline-none focus:ring-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed ${
-                      errors.email
-                        ? 'border-[#F4775B] focus:ring-[#F4775B]/25 focus:border-[#F4775B]'
-                        : 'border-[#E8DFC9] focus:ring-[#3457E5]/20 focus:border-[#3457E5]'
-                    }`}
-                  />
-                  {errors.email && (
-                    <p
-                      id="login-email-error"
-                      role="alert"
-                      className="text-xs text-[#F4775B] font-medium flex items-center gap-1"
-                    >
-                      <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="12" />
-                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                      </svg>
-                      {errors.email}
-                    </p>
-                  )}
-                </div>
-
-                {/* Password */}
-                <PasswordInput
-                  id="login-password"
-                  label="Password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }))
-                  }}
-                  placeholder="••••••••"
-                  error={errors.password}
-                />
-
-                {/* Remember Me */}
-                <div className="flex items-center justify-between text-sm pt-0.5">
-                  <label htmlFor="login-remember" className="flex items-center gap-2 cursor-pointer select-none text-[#25272B]/80 font-medium hover:text-[#25272B]">
-                    <input
-                      id="login-remember"
-                      type="checkbox"
-                      disabled={submitting || redirecting}
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded-md border-[#E8DFC9] text-[#3457E5] focus:ring-[#3457E5]/30 focus:ring-offset-0 cursor-pointer accent-[#3457E5]"
-                    />
-                    <span>Remember me • Ghi nhớ đăng nhập</span>
-                  </label>
-                </div>
-
-                {/* Submit button */}
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    disabled={submitting || redirecting}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm sm:text-base font-bold shadow-xs transition-colors cursor-pointer"
-                  >
-                    {submitting ? (
-                      <>
-                        <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                          <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-                          <path d="M12 2a10 10 0 0 1 10 10" />
-                        </svg>
-                        <span>Signing in...</span>
-                      </>
-                    ) : redirecting ? (
-                      <span>Redirecting...</span>
-                    ) : (
-                      <span>Sign in</span>
-                    )}
-                  </button>
-                </div>
-              </form>
             </div>
+          )}
 
-            {/* Bottom: Link to Register */}
-            <div className="pt-6 border-t border-[#E8DFC9] text-center text-sm text-[#25272B]/65">
-              <span>Don't have an account? </span>
-              <a
-                href="#/register"
-                className="font-bold text-[#3457E5] hover:underline underline-offset-2 transition-colors ml-1"
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-medium tracking-wide text-[#1A1A1A]"
               >
-                Create account
-              </a>
+                Địa chỉ email
+              </label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                disabled={submitting || redirecting}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }))
+                }}
+                placeholder="ban@example.com"
+                aria-invalid={errors.email ? 'true' : 'false'}
+                aria-describedby={errors.email ? 'login-email-error' : undefined}
+                className={`w-full px-3.5 py-3 rounded-none border text-sm text-[#1A1A1A] bg-[#FAF9F6] placeholder:text-[#8C8880] focus:outline-hidden focus:bg-white transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
+                  errors.email
+                    ? 'border-[#B9382C] focus:border-[#B9382C]'
+                    : 'border-[#D8D4CC] focus:border-[#1F4E3D]'
+                }`}
+              />
+              {errors.email && (
+                <p id="login-email-error" role="alert" className="text-xs text-[#B9382C]">
+                  {errors.email}
+                </p>
+              )}
             </div>
-          </div>
 
-          {/* ── RIGHT COLUMN: Book Cover Collage ── */}
-          <div className="hidden lg:block relative bg-[#25272B]">
-            <AuthBookShowcase />
-          </div>
+            <PasswordInput
+              id="login-password"
+              label="Mật khẩu"
+              disabled={submitting || redirecting}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }))
+              }}
+              placeholder="Nhập mật khẩu"
+              error={errors.password}
+            />
+
+            <div className="flex items-center justify-between pt-0.5">
+              <label
+                htmlFor="login-remember"
+                className="inline-flex items-center gap-2.5 text-xs text-[#4B4944] cursor-pointer select-none"
+              >
+                <input
+                  id="login-remember"
+                  name="rememberMe"
+                  type="checkbox"
+                  disabled={submitting || redirecting}
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded-none border-[#C8C4BC] accent-[#1F4E3D] cursor-pointer"
+                />
+                <span>Ghi nhớ đăng nhập</span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || redirecting}
+              className="w-full py-3.5 px-6 rounded-none bg-[#1F4E3D] hover:bg-[#163A2D] disabled:opacity-55 disabled:cursor-not-allowed text-[#FAF9F6] text-xs font-semibold tracking-[0.14em] uppercase transition-colors cursor-pointer"
+            >
+              {submitting
+                ? 'Đang đăng nhập...'
+                : redirecting
+                  ? 'Đang chuyển hướng...'
+                  : 'Đăng nhập'}
+            </button>
+          </form>
         </div>
+
+        {/* Footer link */}
+        <div className="pt-6 border-t border-[#ECE9E2] text-center text-xs text-[#6B6860]">
+          <span>Chưa có tài khoản? </span>
+          <a
+            href="#/register"
+            className="font-semibold text-[#1F4E3D] border-b border-[#1F4E3D]/40 hover:border-[#1F4E3D] pb-0.5 ml-1 transition-colors"
+          >
+            Tạo tài khoản mới
+          </a>
+        </div>
+      </div>
+
+      {/* Right column: Calm Japanese paper editorial panel */}
+      <div className="hidden lg:block lg:col-span-6">
+        <AuthBookShowcase />
       </div>
     </main>
   )

@@ -6,22 +6,23 @@ import type { BookListItem } from '../../../types/book'
 
 interface BookCardProps {
   book: BookListItem
+  indexNumber?: number
 }
 
-const COVER_PALETTE = [
-  { bg: 'bg-[#3457E5]', accent: '#F5D66B' },
-  { bg: 'bg-[#25272B]', accent: '#B9DDCC' },
-  { bg: 'bg-[#F4775B]', accent: '#FFF8EF' },
-  { bg: 'bg-[#2D6A4F]', accent: '#F5D66B' },
+const SWISS_COVER_TONES = [
+  'bg-[#1B1B1A] text-[#F8F8F5]',
+  'bg-[#2C2C2A] text-[#F8F8F5]',
+  'bg-[#22303C] text-[#F8F8F5]',
+  'bg-[#332722] text-[#F8F8F5]',
 ] as const
 
-export function BookCard({ book }: BookCardProps) {
+export function BookCard({ book, indexNumber }: BookCardProps) {
   const { user, status: authStatus } = useAuth()
   const { addToCart, pendingBookIds } = useCart()
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
   const detailHref = `#/books/${book.id}`
-  const palette = COVER_PALETTE[book.id % COVER_PALETTE.length]
+  const coverTone = SWISS_COVER_TONES[book.id % SWISS_COVER_TONES.length]
   const authorsText =
     book.authors.length > 0 ? book.authors.join(', ') : 'Đang cập nhật tác giả'
   const isOutOfStock = book.availableStock <= 0
@@ -48,92 +49,75 @@ export function BookCard({ book }: BookCardProps) {
   }
 
   return (
-    <article className="group bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:border-[#3457E5]/35 hover:shadow-xs">
+    <article className="group bg-white border border-[#D4D1C7] hover:border-[#111111] transition-colors flex flex-col justify-between">
       <div>
-        {/* Book Cover Container with standard 2:3 ratio (Clickable) */}
+        {/* Top Monospace Index & Stock Row */}
+        <div className="px-3.5 py-2 border-b border-[#D4D1C7] flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+          <span className="text-[#555550]">
+            {indexNumber !== undefined
+              ? String(indexNumber).padStart(2, '0')
+              : `#${String(book.id).padStart(3, '0')}`}
+          </span>
+          <span className={isOutOfStock ? 'text-[#D9381E] font-bold' : 'text-[#111111] font-semibold'}>
+            {isOutOfStock ? 'HẾT HÀNG' : `CÒN ${book.availableStock}`}
+          </span>
+        </div>
+
+        {/* Cover Frame */}
         <a
           href={detailHref}
-          className="block relative w-full aspect-[2/3] mb-4 rounded-xl overflow-hidden bg-[#FAF7F0] border border-[#E8DFC9]/70 flex flex-col justify-between p-3.5 sm:p-4 border-l-4 border-l-[#25272B]/20 focus:outline-hidden focus:ring-2 focus:ring-[#3457E5]/40 transition-transform group-hover:scale-[1.01]"
           aria-label={`Xem chi tiết ${book.title}`}
+          className="block p-3.5 bg-[#F0EFEA] border-b border-[#D4D1C7] focus:outline-hidden focus:ring-1 focus:ring-[#D9381E]"
         >
-          {book.coverImageUrl ? (
-            <img
-              src={book.coverImageUrl}
-              alt={book.title}
-              className="w-full h-full object-cover rounded-lg"
-            />
-          ) : (
-            <>
-              {/* Top Stock & Category Badge */}
-              <div className="flex items-start justify-between gap-1.5">
-                <span
-                  className={`inline-block text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5 rounded-md border ${
-                    isOutOfStock
-                      ? 'bg-[#F4775B]/15 text-[#C0421F] border-[#F4775B]/30'
-                      : 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                  }`}
-                >
-                  {isOutOfStock ? 'Hết hàng' : `Còn ${book.availableStock}`}
-                </span>
-                <span className="text-[10px] text-[#25272B]/60 font-medium truncate max-w-[90px]">
+          <div className="w-full aspect-[2/3] overflow-hidden bg-[#1B1B1A]">
+            {book.coverImageUrl ? (
+              <img
+                src={book.coverImageUrl}
+                alt={book.title}
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+              />
+            ) : (
+              <div className={`w-full h-full p-4 flex flex-col justify-between ${coverTone}`}>
+                <span className="font-mono text-[10px] uppercase tracking-widest text-white/60 truncate">
                   {book.categoryName}
                 </span>
-              </div>
-
-              {/* Editorial Placeholder Cover */}
-              <div className="my-auto space-y-1.5 py-2">
-                <div
-                  className={`w-full h-20 sm:h-24 rounded-lg ${palette.bg} p-2.5 flex flex-col justify-end border border-white/20`}
-                >
-                  <span
-                    className="text-[10px] font-bold uppercase tracking-wider block"
-                    style={{ color: palette.accent }}
-                  >
-                    BOOKLY PRESS
-                  </span>
-                  <div className="w-5 h-0.5 bg-white/40 my-1" />
-                  <span className="text-[8px] text-white/80 italic">
-                    Ấn bản tiêu chuẩn
-                  </span>
+                <div className="space-y-2 my-auto">
+                  <div className="w-6 h-0.5 bg-[#D9381E]" />
+                  <h3 className="text-xs sm:text-sm font-bold leading-snug line-clamp-3">
+                    {book.title}
+                  </h3>
+                  <p className="text-[11px] text-white/70 truncate">{authorsText}</p>
                 </div>
-
-                <h3 className="text-xs sm:text-sm font-bold text-[#25272B] leading-tight line-clamp-2 pt-1 group-hover:text-[#3457E5] transition-colors">
-                  {book.title}
-                </h3>
+                <div className="pt-2 border-t border-white/15 flex items-center justify-between font-mono text-[9px] text-white/55">
+                  <span>BOOKLY</span>
+                  <span>2:3</span>
+                </div>
               </div>
-
-              {/* Bottom Placeholder Label */}
-              <div className="pt-1.5 border-t border-[#E8DFC9]/70 flex items-center justify-between text-[8px] sm:text-[9px] text-[#25272B]/50 font-mono">
-                <span>BOOKLY</span>
-                <span>2:3</span>
-              </div>
-            </>
-          )}
+            )}
+          </div>
         </a>
 
-        {/* Book Information */}
-        <div className="space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#3457E5] block truncate">
+        {/* Book Metadata */}
+        <div className="p-3.5 space-y-1.5">
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-[#6B6A65] truncate">
             {book.categoryName}
           </span>
-          <h3 className="text-sm sm:text-base font-extrabold text-[#25272B] tracking-tight leading-snug line-clamp-2">
+          <h3 className="text-sm font-bold text-[#111111] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem]">
             <a
               href={detailHref}
-              className="hover:text-[#3457E5] hover:underline transition-colors focus:outline-hidden"
+              className="hover:text-[#D9381E] transition-colors focus:outline-hidden"
             >
               {book.title}
             </a>
           </h3>
-          <p className="text-xs text-[#25272B]/70 font-medium truncate">
-            {authorsText}
-          </p>
+          <p className="text-xs text-[#555550] truncate">{authorsText}</p>
         </div>
       </div>
 
-      {/* Price & Action Button */}
-      <div className="pt-4 mt-3 border-t border-[#E8DFC9]/60 space-y-2">
+      {/* Price & Actions */}
+      <div className="px-3.5 pb-3.5 pt-3 border-t border-[#111111] space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-base sm:text-lg font-black text-[#25272B]">
+          <span className="font-mono text-sm sm:text-base font-bold text-[#111111] tabular-nums">
             {formatPriceVnd(book.price)}
           </span>
 
@@ -143,16 +127,16 @@ export function BookCard({ book }: BookCardProps) {
                 type="button"
                 onClick={() => void handleQuickAdd()}
                 disabled={isOutOfStock || isAdding}
-                className="px-2.5 py-1.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                className="px-2.5 py-1.5 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
-                {isAdding ? 'Đang thêm...' : isOutOfStock ? 'Hết hàng' : '+ Giỏ'}
+                {isAdding ? '...' : isOutOfStock ? 'Hết' : '+ Giỏ'}
               </button>
             )}
             <a
               href={detailHref}
-              className="px-2.5 py-1.5 rounded-xl border border-[#E8DFC9] hover:border-[#3457E5] bg-white text-[#25272B] text-xs font-semibold hover:text-[#3457E5] transition-colors"
+              className="px-2.5 py-1.5 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white text-[#111111] font-mono text-[11px] font-bold uppercase tracking-wider transition-colors"
             >
-              Chi tiết
+              Xem
             </a>
           </div>
         </div>
@@ -160,8 +144,8 @@ export function BookCard({ book }: BookCardProps) {
         {feedback && (
           <p
             role="status"
-            className={`text-[11px] font-semibold ${
-              feedback.type === 'success' ? 'text-[#1B4332]' : 'text-[#C0421F]'
+            className={`font-mono text-[11px] font-semibold ${
+              feedback.type === 'success' ? 'text-[#1F4E3D]' : 'text-[#D9381E]'
             }`}
           >
             {feedback.message}

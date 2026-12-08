@@ -15,7 +15,7 @@ import { AdminInventoryPage } from './pages/AdminInventory'
 
 type AppRoute =
   | { name: 'home' }
-  | { name: 'books'; categorySlug?: string }
+  | { name: 'books'; categorySlug?: string; searchQuery?: string }
   | { name: 'book-detail'; bookId: string }
   | { name: 'cart' }
   | { name: 'login' }
@@ -27,28 +27,23 @@ type AppRoute =
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
 
-  // Match #admin/categories or #/admin/categories
   if (hash === '#admin/categories' || hash === '#/admin/categories') {
     return { name: 'admin-categories' }
   }
 
-  // Match #admin/books or #/admin/books
   if (hash === '#admin/books' || hash === '#/admin/books') {
     return { name: 'admin-books' }
   }
 
-  // Match #admin/inventory or #/admin/inventory
   if (hash === '#admin/inventory' || hash === '#/admin/inventory') {
     return { name: 'admin-inventory' }
   }
 
-  // Match #/books/:id or #books/:id (where id is non-empty)
   const detailMatch = hash.match(/^#\/?books\/([^/?#]+)$/)
   if (detailMatch && detailMatch[1]) {
     return { name: 'book-detail', bookId: decodeURIComponent(detailMatch[1]) }
   }
 
-  // Match #books, #/books, or #/books?category=...
   if (
     hash === '#books' ||
     hash === '#/books' ||
@@ -58,20 +53,17 @@ function parseHashRoute(hashString: string): AppRoute {
     const queryIndex = hash.indexOf('?')
     if (queryIndex !== -1) {
       const searchParams = new URLSearchParams(hash.slice(queryIndex + 1))
-      const category = searchParams.get('category')?.trim()
-      if (category) {
-        return { name: 'books', categorySlug: category }
-      }
+      const category = searchParams.get('category')?.trim() || undefined
+      const search = searchParams.get('search')?.trim() || undefined
+      return { name: 'books', categorySlug: category, searchQuery: search }
     }
     return { name: 'books' }
   }
 
-  // Match #cart or #/cart
   if (hash === '#cart' || hash === '#/cart') {
     return { name: 'cart' }
   }
 
-  // Match #login, #/login, or #/login?redirect=...
   if (
     hash === '#login' ||
     hash === '#/login' ||
@@ -81,12 +73,10 @@ function parseHashRoute(hashString: string): AppRoute {
     return { name: 'login' }
   }
 
-  // Match #register or #/register
   if (hash === '#register' || hash === '#/register') {
     return { name: 'register' }
   }
 
-  // Default to home for #discover, #home, empty string, etc.
   return { name: 'home' }
 }
 
@@ -106,18 +96,27 @@ function App() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
+  const isAuthRoute = currentRoute.name === 'login' || currentRoute.name === 'register'
+
   return (
     <AuthProvider>
       <CartProvider>
-        <div className="min-h-screen flex flex-col bg-[#FFF8EF] text-[#25272B] font-sans antialiased selection:bg-[#F5D66B]/60 selection:text-[#25272B]">
-          {/* Top Header Navigation */}
-          <Header />
+        <div
+          className={`min-h-screen flex flex-col font-sans antialiased ${
+            isAuthRoute
+              ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
+              : 'bg-[#F8F8F5] text-[#111111] selection:bg-[#111111] selection:text-[#F8F8F5]'
+          }`}
+        >
+          {!isAuthRoute && <Header />}
 
-          {/* Dynamic View Router */}
           {currentRoute.name === 'book-detail' ? (
             <BookDetailPage bookId={currentRoute.bookId} />
           ) : currentRoute.name === 'books' ? (
-            <BooksPage initialCategorySlug={currentRoute.categorySlug} />
+            <BooksPage
+              initialCategorySlug={currentRoute.categorySlug}
+              initialSearchQuery={currentRoute.searchQuery}
+            />
           ) : currentRoute.name === 'cart' ? (
             <CartPage />
           ) : currentRoute.name === 'login' ? (
@@ -134,8 +133,7 @@ function App() {
             <Home />
           )}
 
-          {/* Bottom Footer */}
-          <Footer />
+          {!isAuthRoute && <Footer />}
         </div>
       </CartProvider>
     </AuthProvider>

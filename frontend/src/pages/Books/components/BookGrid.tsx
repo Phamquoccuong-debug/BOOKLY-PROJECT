@@ -32,41 +32,41 @@ export function BookGrid({
 }: BookGridProps) {
   return (
     <div className="space-y-6">
-      {/* TOP CONTROLS: RESULT COUNT & SORT BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8DFC9]">
-        <div className="text-xs sm:text-sm text-[#25272B]/75 font-medium">
+      {/* Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3.5 border-b border-[#111111]">
+        <div className="font-mono text-xs text-[#555550] uppercase tracking-wider">
           {loading ? (
-            <span>Đang tải danh sách sách...</span>
+            <span>Đang tải danh sách...</span>
           ) : (
             <>
-              Hiển thị <span className="font-bold text-[#25272B]">{books.length}</span> /{' '}
-              <span className="font-bold text-[#25272B]">{totalCount}</span> cuốn sách
+              HIỂN THỊ <span className="font-bold text-[#111111] tabular-nums">{books.length}</span> /{' '}
+              <span className="font-bold text-[#111111] tabular-nums">{totalCount}</span> ĐẦU SÁCH
               {isFiltered && (
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="ml-3 text-xs font-bold text-[#F4775B] hover:underline cursor-pointer"
+                  className="ml-3 font-bold text-[#D9381E] hover:underline cursor-pointer"
                 >
-                  (Xóa bộ lọc)
+                  [Xóa lọc]
                 </button>
               )}
             </>
           )}
         </div>
 
-        {/* Sort Select */}
         <div className="flex items-center gap-2">
-          <label htmlFor="sort-select" className="text-xs font-bold text-[#25272B]/70 shrink-0">
+          <label htmlFor="sort-select" className="font-mono text-xs font-bold uppercase text-[#555550] shrink-0">
             Sắp xếp:
           </label>
           <select
             id="sort-select"
+            name="sort"
             value={sortOption}
             onChange={(e) => onSortChange(e.target.value as BookSortOption)}
             disabled={loading}
-            className="px-3 py-1.5 text-xs sm:text-sm bg-white text-[#25272B] rounded-xl border border-[#E8DFC9] focus:outline-hidden focus:border-[#3457E5] focus:ring-1 focus:ring-[#3457E5] disabled:opacity-60"
+            className="px-3 py-1.5 text-xs bg-white text-[#111111] border border-[#111111] rounded-none focus:outline-hidden focus:border-[#D9381E] disabled:opacity-55"
           >
-            <option value="newest">Mới nhất (Newest)</option>
+            <option value="newest">Mới nhất</option>
             <option value="title_asc">Tên sách: A–Z</option>
             <option value="price_asc">Giá: Thấp đến Cao</option>
             <option value="price_desc">Giá: Cao đến Thấp</option>
@@ -74,119 +74,76 @@ export function BookGrid({
         </div>
       </div>
 
-      {/* LOADING STATE */}
       {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 xl:grid-cols-3 gap-5">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 sm:p-5 space-y-4 animate-pulse"
+              className="border border-[#D4D1C7] bg-white p-4 space-y-4 animate-pulse"
               aria-hidden="true"
             >
-              <div className="w-full aspect-[2/3] rounded-xl bg-[#E8DFC9]/50" />
+              <div className="w-full aspect-[2/3] bg-[#E6E4DC]" />
               <div className="space-y-2">
-                <div className="h-3 w-1/3 rounded bg-[#E8DFC9]/50" />
-                <div className="h-4 w-3/4 rounded bg-[#E8DFC9]/60" />
-                <div className="h-3 w-1/2 rounded bg-[#E8DFC9]/40" />
+                <div className="h-3 w-1/3 bg-[#ECEAE3]" />
+                <div className="h-4 w-3/4 bg-[#E6E4DC]" />
+                <div className="h-3 w-1/2 bg-[#ECEAE3]" />
               </div>
             </div>
           ))}
         </div>
       ) : error ? (
-        /* ERROR STATE */
         <div
           role="alert"
-          className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/40 p-10 text-center space-y-4"
+          className="border-[1.5px] border-[#D9381E] bg-white p-8 text-center space-y-4"
         >
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#F4775B]/10 border border-[#F4775B]/25 text-[#C0421F] flex items-center justify-center">
-            <svg
-              className="w-7 h-7"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
-          <h3 className="text-lg sm:text-xl font-black text-[#25272B]">
+          <h3 className="text-base font-black uppercase text-[#111111]">
             Không thể tải danh sách sách
           </h3>
-          <p className="text-xs sm:text-sm text-[#25272B]/70 max-w-md mx-auto">
-            {error}
-          </p>
+          <p className="text-xs sm:text-sm text-[#555550] max-w-md mx-auto">{error}</p>
           <button
             type="button"
             onClick={onRetry}
-            className="px-6 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            className="px-6 py-2.5 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
           >
             Thử lại
           </button>
         </div>
       ) : books.length === 0 ? (
-        /* EMPTY STATE */
-        <div className="bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-10 sm:p-14 text-center space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-full bg-[#FFF0E6] text-[#F4775B] flex items-center justify-center">
-            <svg
-              className="w-8 h-8"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
-          </div>
-
-          <h3 className="text-xl sm:text-2xl font-black text-[#25272B]">
-            Không tìm thấy cuốn sách nào
+        <div className="border border-[#111111] bg-white p-10 text-center space-y-4">
+          <h3 className="text-lg font-black uppercase text-[#111111]">
+            Không tìm thấy đầu sách phù hợp
           </h3>
-
-          <p className="text-xs sm:text-sm text-[#25272B]/70 max-w-md mx-auto leading-relaxed">
-            Không có cuốn sách nào khớp với từ khóa hoặc bộ lọc hiện tại. Hãy thử từ khóa khác hoặc xóa bộ lọc.
+          <p className="text-xs sm:text-sm text-[#555550] max-w-md mx-auto">
+            Không có cuốn sách nào khớp với từ khóa hoặc bộ lọc hiện tại.
           </p>
-
           {isFiltered && (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="px-6 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                Xóa tất cả bộ lọc
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="px-6 py-2.5 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Xóa tất cả bộ lọc
+            </button>
           )}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
-            {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+          <div className="grid grid-cols-2 xl:grid-cols-3 gap-5">
+            {books.map((book, idx) => (
+              <BookCard key={book.id} book={book} indexNumber={(page - 1) * 12 + idx + 1} />
             ))}
           </div>
 
-          {/* PAGINATION CONTROLS */}
           {totalPages > 1 && (
             <nav
               aria-label="Phân trang sách"
-              className="pt-6 flex items-center justify-center gap-2 flex-wrap"
+              className="pt-6 border-t border-[#D4D1C7] flex items-center justify-center gap-1.5 flex-wrap"
             >
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => onPageChange(page - 1)}
-                className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] hover:border-[#3457E5] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                className="px-3.5 py-2 border border-[#111111] bg-white font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 Trước
               </button>
@@ -197,13 +154,13 @@ export function BookGrid({
                   type="button"
                   onClick={() => onPageChange(pageNum)}
                   aria-current={pageNum === page ? 'page' : undefined}
-                  className={`w-9 h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  className={`w-9 h-9 font-mono text-xs font-bold border transition-colors cursor-pointer ${
                     pageNum === page
-                      ? 'bg-[#3457E5] text-white shadow-xs'
-                      : 'border border-[#E8DFC9] bg-white text-[#25272B] hover:border-[#3457E5]'
+                      ? 'bg-[#111111] border-[#111111] text-white'
+                      : 'border-[#D4D1C7] bg-white text-[#111111] hover:border-[#111111]'
                   }`}
                 >
-                  {pageNum}
+                  {String(pageNum).padStart(2, '0')}
                 </button>
               ))}
 
@@ -211,7 +168,7 @@ export function BookGrid({
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => onPageChange(page + 1)}
-                className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] hover:border-[#3457E5] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                className="px-3.5 py-2 border border-[#111111] bg-white font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 Sau
               </button>

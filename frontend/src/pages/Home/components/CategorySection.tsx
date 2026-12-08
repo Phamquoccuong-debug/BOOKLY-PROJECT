@@ -2,29 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { getActiveCategories } from '../../../services/categoryService'
 import type { CategoryResponse } from '../../../types/category'
 
-const ACCENT_PALETTE = [
-  {
-    accentColor: '#F4775B',
-    accentBg: 'bg-[#F4775B]/10',
-    accentBorder: 'border-[#F4775B]/30',
-  },
-  {
-    accentColor: '#2D6A4F',
-    accentBg: 'bg-[#B9DDCC]/35',
-    accentBorder: 'border-[#B9DDCC]',
-  },
-  {
-    accentColor: '#9A6B00',
-    accentBg: 'bg-[#F5D66B]/30',
-    accentBorder: 'border-[#F5D66B]',
-  },
-  {
-    accentColor: '#3457E5',
-    accentBg: 'bg-[#3457E5]/10',
-    accentBorder: 'border-[#3457E5]/30',
-  },
-] as const
-
 export function CategorySection() {
   const [categories, setCategories] = useState<CategoryResponse[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -58,7 +35,7 @@ export function CategorySection() {
       setLoading(false)
     }
 
-    init()
+    void init()
     return () => {
       isMounted = false
     }
@@ -68,187 +45,101 @@ export function CategorySection() {
     <section
       id="categories"
       aria-labelledby="category-heading"
-      className="relative bg-[#FFF8EF] py-14 sm:py-18 md:py-22 border-t border-[#E8DFC9]/60"
+      className="bg-[#F8F8F5] py-12 sm:py-16 border-b-[1.5px] border-[#111111]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* SECTION HEADER */}
-        <div className="max-w-2xl mb-10 sm:mb-14 space-y-3">
-          {/* Eyebrow */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#F4775B]/20">
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[#F4775B]"
-              aria-hidden="true"
-            />
-            <p className="text-xs font-bold tracking-widest text-[#F4775B] uppercase">
-              FIND YOUR NEXT READ • TÌM CUỐN SÁCH TIẾP THEO
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* Swiss Section Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#111111]">
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#555550]">
+              01 / PHÂN LOẠI
             </p>
+            <h2
+              id="category-heading"
+              className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#111111]"
+            >
+              Thể loại sách
+            </h2>
           </div>
-
-          {/* Heading */}
-          <h2
-            id="category-heading"
-            className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#25272B] tracking-tight leading-tight"
-          >
-            Khám phá theo thể loại.
-          </h2>
-
-          {/* Description */}
-          <p className="text-sm sm:text-base text-[#25272B]/75 leading-relaxed">
-            Từ những câu chuyện lôi cuốn đến những góc nhìn mới mẻ, hãy tìm một giá sách dành riêng cho bạn.
-          </p>
+          {!loading && !error && (
+            <span className="font-mono text-xs text-[#555550] tabular-nums">
+              {String(categories.length).padStart(2, '0')} DANH MỤC HOẠT ĐỘNG
+            </span>
+          )}
         </div>
 
-        {/* LOADING STATE */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-[#D4D1C7]">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div
                 key={idx}
-                className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 sm:p-7 space-y-4 animate-pulse"
+                className="border-r border-b border-[#D4D1C7] bg-white p-6 space-y-4 animate-pulse"
                 aria-hidden="true"
               >
-                <div className="w-12 h-12 rounded-xl bg-[#E8DFC9]/50" />
-                <div className="space-y-2">
-                  <div className="h-5 w-3/4 rounded bg-[#E8DFC9]/60" />
-                  <div className="h-3 w-1/2 rounded bg-[#E8DFC9]/40" />
-                </div>
-                <div className="pt-4 border-t border-[#E8DFC9]/60 h-4 w-2/3 rounded bg-[#E8DFC9]/40" />
+                <div className="h-3 w-8 bg-[#E6E4DC]" />
+                <div className="h-6 w-3/4 bg-[#E6E4DC]" />
+                <div className="h-3 w-1/2 bg-[#ECEAE3]" />
               </div>
             ))}
           </div>
         ) : error ? (
-          /* ERROR STATE */
           <div
             role="alert"
-            className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center max-w-xl mx-auto space-y-4"
+            className="border-[1.5px] border-[#D9381E] bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
-            <div className="w-12 h-12 mx-auto rounded-xl bg-[#F4775B]/10 border border-[#F4775B]/30 flex items-center justify-center text-[#C0421F]">
-              <svg
-                className="w-6 h-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-            </div>
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-[#25272B]">
+              <h3 className="text-sm font-bold uppercase text-[#111111]">
                 Không thể tải danh mục sách
               </h3>
-              <p className="text-sm text-[#25272B]/70">{error}</p>
+              <p className="text-xs text-[#555550]">{error}</p>
             </div>
             <button
               type="button"
-              onClick={loadCategories}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors cursor-pointer"
+              onClick={() => void loadCategories()}
+              className="px-5 py-2.5 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0"
             >
               Thử lại
             </button>
           </div>
         ) : categories.length === 0 ? (
-          /* EMPTY STATE */
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-10 text-center max-w-xl mx-auto space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-xl bg-[#F5D66B]/30 border border-[#F5D66B] flex items-center justify-center text-[#9A6B00]">
-              <svg
-                className="w-6 h-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-                <path d="M6 2v20" />
-              </svg>
-            </div>
-            <h3 className="text-base font-bold text-[#25272B]">
-              Hiện chưa có thể loại sách nào đang hoạt động
+          <div className="border border-[#D4D1C7] bg-white p-8 text-center space-y-2">
+            <h3 className="text-sm font-bold uppercase text-[#111111]">
+              Chưa có thể loại sách nào đang hoạt động
             </h3>
-            <p className="text-sm text-[#25272B]/65">
-              Các danh mục mới sẽ sớm được cập nhật trên kệ sách của BOOKLY.
+            <p className="text-xs text-[#555550]">
+              Danh mục sẽ xuất hiện ngay khi được kích hoạt trong hệ thống quản trị.
             </p>
           </div>
         ) : (
-          /* CATEGORY CARDS GRID */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {categories.map((cat, idx) => {
-              const palette = ACCENT_PALETTE[idx % ACCENT_PALETTE.length]
-              return (
-                <a
-                  key={cat.id}
-                  href={`#/books?category=${encodeURIComponent(cat.slug)}`}
-                  className="group relative bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:border-[#3457E5]/40 hover:shadow-xs focus:outline-hidden focus:ring-2 focus:ring-[#3457E5]/40"
-                >
-                  {/* Top Accent Strip */}
-                  <div
-                    className="absolute top-0 left-6 right-6 h-1 rounded-b-sm"
-                    style={{ backgroundColor: palette.accentColor }}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-[#111111]">
+            {categories.map((cat, idx) => (
+              <a
+                key={cat.id}
+                href={`#/books?category=${encodeURIComponent(cat.slug)}`}
+                className="group border-r border-b border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F8F5] p-6 flex flex-col justify-between gap-6 transition-colors focus:outline-hidden focus:ring-1 focus:ring-[#D9381E]"
+              >
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <span className="text-[#D9381E] font-bold">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="text-[#6B6A65] group-hover:text-white/60 transition-colors">
+                    /{cat.slug}
+                  </span>
+                </div>
+
+                <div className="flex items-end justify-between gap-3">
+                  <h3 className="text-lg font-extrabold tracking-tight leading-snug">
+                    {cat.name}
+                  </h3>
+                  <span
+                    className="font-mono text-sm font-bold text-[#111111] group-hover:text-[#D9381E] transition-colors shrink-0"
                     aria-hidden="true"
-                  />
-
-                  <div className="space-y-4 pt-1">
-                    {/* Category Decorative Icon Badge */}
-                    <div
-                      className={`w-12 h-12 rounded-xl ${palette.accentBg} ${palette.accentBorder} border flex items-center justify-center transition-transform group-hover:scale-105 duration-200`}
-                    >
-                      <svg
-                        className="w-6 h-6"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke={palette.accentColor}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-                        <path d="M6 2v20" />
-                        <path d="M12 6h5" />
-                        <path d="M12 10h5" />
-                      </svg>
-                    </div>
-
-                    {/* Title & Slug */}
-                    <div>
-                      <h3 className="text-lg sm:text-xl font-black text-[#25272B] tracking-tight group-hover:text-[#3457E5] transition-colors">
-                        {cat.name}
-                      </h3>
-                      <p className="text-xs font-mono text-[#25272B]/50 mt-1 truncate">
-                        /{cat.slug}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Subtle Shelf Label */}
-                  <div className="pt-5 mt-5 border-t border-[#E8DFC9]/60 flex items-center justify-between text-xs font-semibold text-[#25272B]/60">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{ backgroundColor: palette.accentColor }}
-                        aria-hidden="true"
-                      />
-                      Khám phá kệ sách
-                    </span>
-                    <span
-                      className="text-xs font-bold group-hover:translate-x-1 transition-transform"
-                      style={{ color: palette.accentColor }}
-                      aria-hidden="true"
-                    >
-                      &rarr;
-                    </span>
-                  </div>
-                </a>
-              )
-            })}
+                  >
+                    &rarr;
+                  </span>
+                </div>
+              </a>
+            ))}
           </div>
         )}
       </div>
