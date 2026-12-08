@@ -36,8 +36,9 @@ builder.Services.AddScoped<ICartService, CartService>();
 // Register Settings Service
 builder.Services.AddScoped<ISettingsService, SettingsService>();
 
-// Register Order Service
+// Register Order Service & Background Expiration Worker
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddHostedService<OrderExpirationHostedService>();
 
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");

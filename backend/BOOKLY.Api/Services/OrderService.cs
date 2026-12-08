@@ -13,18 +13,24 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace BOOKLY.Api.Services;
 
 /// <summary>
-/// Service implementation for Order Domain operations.
-/// Step 4.4.3C implements atomic CheckoutAsync with parent-first Cart locking,
-/// BookId-ordered Inventory reservation, ORDER_RESERVE audit logging, and safe rollback.
-/// Remaining read/lifecycle/expiration methods are deferred to Step 4.4.3D.
+/// Full service implementation for Order Domain operations:
+/// atomic Checkout, Customer order reads/cancellation/Mock VNPAY callback,
+/// batch and lazy payment expiration, and Staff/Admin fulfillment state machine.
+/// <para>
+/// Global lock ordering invariant (cycle-free DAG across all services):
+/// Carts -&gt; CartItems -&gt; Orders -&gt; Payments -&gt; PaymentTransactions -&gt; Inventory (BookId ASC) -&gt; InventoryLogs.
+/// </para>
 /// </summary>
 public partial class OrderService : IOrderService
 {
     private const string StatusActive = "ACTIVE";
     private const string ReasonOrderReserve = "ORDER_RESERVE";
+    private const string ReasonOrderConfirm = "ORDER_CONFIRM";
+    private const string ReasonOrderRelease = "ORDER_RELEASE";
     private const string GatewayVnpay = "VNPAY";
     private const string OrderCodeUniqueConstraint = "UQ_Orders_OrderCode";
     private const string TxnRefUniqueConstraint = "UQ_PaymentTransactions_TxnRef";
+    private const int ExpirationBatchSize = 100;
 
     private readonly ApplicationDbContext _context;
     private readonly ISettingsService _settingsService;
@@ -342,83 +348,814 @@ public partial class OrderService : IOrderService
         return BuildOrderDetailDto(order, payment, initialTransaction);
     }
 
-    // ── Deferred Methods (Step 4.4.3D) ──────────────────────────────────────
+    // ── Customer Reads ──────────────────────────────────────────────────────
 
-    public Task<PagedResultDto<OrderSummaryDto>> GetMyOrdersAsync(
+    public async Task<PagedResultDto<OrderSummaryDto>> GetMyOrdersAsync(
         int customerUserId,
         OrderQueryParams query,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("GetMyOrdersAsync sẽ triển khai ở Step 4.4.3D.");
+        if (customerUserId <= 0)
+            throw new OrderValidationException("Không xác định được người dùng hợp lệ.");
+
+        query ??= new OrderQueryParams();
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 50);
+
+        OrderStatus? filterStatus = null;
+        if (!string.IsNullOrWhiteSpace(query.OrderStatus))
+        {
+            filterStatus = ParseOrderStatusFilter(query.OrderStatus);
+        }
+
+        // Lazily expire any overdue pending-payment orders owned by this customer before listing.
+        await ExpireOverdueOrdersForCustomerAsync(customerUserId, cancellationToken);
+
+        IQueryable<Order> ordersQuery = _context.Orders
+            .AsNoTracking()
+            .Where(o => o.UserId == customerUserId);
+
+        if (filterStatus.HasValue)
+        {
+            ordersQuery = ordersQuery.Where(o => o.OrderStatus == filterStatus.Value);
+        }
+
+        return await ExecutePagedOrderSummaryQueryAsync(ordersQuery, page, pageSize, cancellationToken);
     }
 
-    public Task<OrderDetailDto> GetMyOrderDetailAsync(
+    public async Task<OrderDetailDto> GetMyOrderDetailAsync(
         int customerUserId,
         long orderId,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("GetMyOrderDetailAsync sẽ triển khai ở Step 4.4.3D.");
+        if (customerUserId <= 0)
+            throw new OrderValidationException("Không xác định được người dùng hợp lệ.");
+
+        if (orderId <= 0)
+            throw new OrderValidationException("OrderId phải là số nguyên dương.");
+
+        // Return 404 when order does not exist OR belongs to another customer (never leak OrderId existence).
+        var isOwner = await _context.Orders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id == orderId && o.UserId == customerUserId, cancellationToken);
+
+        if (!isOwner)
+            throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+        await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+
+        return await LoadOrderDetailOrThrowAsync(orderId, customerUserId, cancellationToken);
     }
 
-    public Task<OrderDetailDto> CancelOrderAsync(
+    // ── Customer Lifecycle ──────────────────────────────────────────────────
+
+    public async Task<OrderDetailDto> CancelOrderAsync(
         int customerUserId,
         long orderId,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("CancelOrderAsync sẽ triển khai ở Step 4.4.3D.");
+        if (customerUserId <= 0)
+            throw new OrderValidationException("Không xác định được người dùng hợp lệ.");
+
+        if (orderId <= 0)
+            throw new OrderValidationException("OrderId phải là số nguyên dương.");
+
+        // Verify ownership first (404 if absent or owned by another user).
+        var isOwner = await _context.Orders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id == orderId && o.UserId == customerUserId, cancellationToken);
+
+        if (!isOwner)
+            throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+        // Ensure overdue VNPAY orders are transitioned to EXPIRED before customer cancel check.
+        var expiredNow = await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+        if (expiredNow)
+        {
+            throw new OrderConflictException("Đơn hàng đã quá hạn thanh toán và đã tự động hủy.");
+        }
+
+        var now = DateTime.UtcNow;
+        var shouldExpireAfterRollback = false;
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken))
+        {
+            try
+            {
+                // Acquire X-lock on Orders row FIRST to serialize against expiration, callback, and admin updates.
+                var lockedOrderRows = await _context.Orders
+                    .Where(o => o.Id == orderId && o.UserId == customerUserId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                if (lockedOrderRows == 0)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                var orderState = await _context.Orders
+                    .AsNoTracking()
+                    .Where(o => o.Id == orderId && o.UserId == customerUserId)
+                    .Select(o => new
+                    {
+                        o.OrderStatus,
+                        o.PaymentStatus,
+                        o.ExpiresAt,
+                        PaymentId = o.Payment != null ? (long?)o.Payment.Id : null,
+                        PaymentMethod = o.Payment != null ? (PaymentMethod?)o.Payment.Method : null,
+                        PaymentRecordStatus = o.Payment != null ? (PaymentStatus?)o.Payment.Status : null
+                    })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (orderState == null || !orderState.PaymentId.HasValue || !orderState.PaymentMethod.HasValue)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                if (orderState.OrderStatus == OrderStatus.Cancelled)
+                {
+                    throw new OrderConflictException("Đơn hàng đã bị hủy hoặc đã hết hạn thanh toán.");
+                }
+
+                if (orderState.OrderStatus == OrderStatus.Shipping || orderState.OrderStatus == OrderStatus.Completed)
+                {
+                    throw new OrderConflictException("Đơn hàng đang giao hoặc đã hoàn tất, không thể hủy.");
+                }
+
+                if (orderState.PaymentMethod.Value == PaymentMethod.Vnpay)
+                {
+                    // Decision #2: Customer cancelling a PAID VNPAY order returns 409 Conflict.
+                    if (orderState.PaymentStatus == PaymentStatus.Paid ||
+                        orderState.PaymentRecordStatus == PaymentStatus.Paid)
+                    {
+                        throw new OrderConflictException(
+                            "Đơn hàng VNPAY đã thanh toán không thể tự hủy. Vui lòng liên hệ nhân viên để được hỗ trợ.");
+                    }
+
+                    if (orderState.OrderStatus != OrderStatus.PendingPayment)
+                    {
+                        throw new OrderConflictException(
+                            "Đơn hàng VNPAY chỉ có thể tự hủy khi đang ở trạng thái chờ thanh toán.");
+                    }
+
+                    if (orderState.ExpiresAt.HasValue && orderState.ExpiresAt.Value <= now)
+                    {
+                        shouldExpireAfterRollback = true;
+                        throw new OrderConflictException("Đơn hàng đã quá hạn thanh toán và đã tự động hủy.");
+                    }
+                }
+                else
+                {
+                    // COD: Customer may cancel at CONFIRMED or PROCESSING (strictly before SHIPPING).
+                    if (orderState.OrderStatus != OrderStatus.Confirmed &&
+                        orderState.OrderStatus != OrderStatus.Processing)
+                    {
+                        throw new OrderConflictException("Đơn hàng hiện không ở trạng thái cho phép hủy.");
+                    }
+                }
+
+                await _context.Orders
+                    .Where(o => o.Id == orderId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(o => o.OrderStatus, OrderStatus.Cancelled)
+                        .SetProperty(o => o.PaymentStatus, PaymentStatus.Cancelled)
+                        .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                await _context.Payments
+                    .Where(p => p.Id == orderState.PaymentId.Value)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(p => p.Status, PaymentStatus.Cancelled)
+                        .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+
+                await _context.PaymentTransactions
+                    .Where(pt => pt.PaymentId == orderState.PaymentId.Value && pt.Status == PaymentStatus.Pending)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(pt => pt.Status, PaymentStatus.Cancelled)
+                        .SetProperty(pt => pt.CompletedAt, now), cancellationToken);
+
+                await ReleaseOrderInventoryReservationAsync(
+                    orderId,
+                    actorUserId: customerUserId,
+                    now,
+                    cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await SafeRollbackAsync(transaction);
+                if (!shouldExpireAfterRollback)
+                    throw;
+            }
+        }
+
+        if (shouldExpireAfterRollback)
+        {
+            await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+            throw new OrderConflictException("Đơn hàng đã quá hạn thanh toán và đã tự động hủy.");
+        }
+
+        return await LoadOrderDetailOrThrowAsync(orderId, customerUserId, cancellationToken);
     }
 
-    public Task<OrderDetailDto> MockVnpayCallbackAsync(
+    public async Task<OrderDetailDto> MockVnpayCallbackAsync(
         int customerUserId,
         long orderId,
         MockVnpayCallbackDto dto,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("MockVnpayCallbackAsync sẽ triển khai ở Step 4.4.3D.");
+        if (customerUserId <= 0)
+            throw new OrderValidationException("Không xác định được người dùng hợp lệ.");
+
+        if (orderId <= 0)
+            throw new OrderValidationException("OrderId phải là số nguyên dương.");
+
+        if (dto == null)
+            throw new OrderValidationException("Dữ liệu callback thanh toán không được để trống.");
+
+        var txnRef = ValidateRequiredText(dto.TxnRef, "Mã giao dịch thanh toán (TxnRef)", 100);
+        var outcome = ParseMockOutcome(dto.Outcome);
+
+        // Verify ownership first (404 if absent or owned by another user).
+        var isOwner = await _context.Orders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id == orderId && o.UserId == customerUserId, cancellationToken);
+
+        if (!isOwner)
+            throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+        // Expire overdue orders before evaluating pending callback.
+        await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var shouldExpireAfterRollback = false;
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken))
+        {
+            try
+            {
+                // Acquire X-lock on Orders row FIRST to serialize against concurrent callbacks/cancel/expiration.
+                var lockedOrderRows = await _context.Orders
+                    .Where(o => o.Id == orderId && o.UserId == customerUserId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                if (lockedOrderRows == 0)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                var orderState = await _context.Orders
+                    .AsNoTracking()
+                    .Where(o => o.Id == orderId && o.UserId == customerUserId)
+                    .Select(o => new
+                    {
+                        o.OrderStatus,
+                        o.PaymentStatus,
+                        o.ExpiresAt,
+                        PaymentId = o.Payment != null ? (long?)o.Payment.Id : null,
+                        PaymentMethod = o.Payment != null ? (PaymentMethod?)o.Payment.Method : null,
+                        PaymentAmount = o.Payment != null ? o.Payment.Amount : 0L,
+                        PaymentRecordStatus = o.Payment != null ? (PaymentStatus?)o.Payment.Status : null
+                    })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (orderState == null || !orderState.PaymentId.HasValue || !orderState.PaymentMethod.HasValue)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                if (orderState.PaymentMethod.Value != PaymentMethod.Vnpay)
+                {
+                    throw new OrderConflictException("Đơn hàng COD không hỗ trợ xác nhận thanh toán VNPAY.");
+                }
+
+                var targetTxn = await _context.PaymentTransactions
+                    .AsNoTracking()
+                    .Where(pt => pt.PaymentId == orderState.PaymentId.Value && pt.TxnRef == txnRef)
+                    .Select(pt => new { pt.Id, pt.Status })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (targetTxn == null)
+                {
+                    throw new OrderNotFoundException($"Không tìm thấy mã giao dịch \"{txnRef}\" cho đơn hàng #{orderId}.");
+                }
+
+                // Decision #4: Idempotent by TxnRef; never overwrite an already-completed transaction result.
+                var isIdempotentNoOp =
+                    (targetTxn.Status == PaymentStatus.Paid && outcome == PaymentStatus.Paid) ||
+                    (targetTxn.Status == PaymentStatus.Failed && outcome == PaymentStatus.Failed);
+
+                if (isIdempotentNoOp)
+                {
+                    // Roll back the lock-acquisition UpdatedAt touch so duplicate callbacks are a pure no-op.
+                    await SafeRollbackAsync(transaction);
+                }
+                else
+                {
+                    if (targetTxn.Status == PaymentStatus.Paid)
+                    {
+                        throw new OrderConflictException(
+                            "Giao dịch này đã hoàn tất thành công trước đó, không thể ghi đè sang trạng thái thất bại.");
+                    }
+
+                    if (targetTxn.Status == PaymentStatus.Failed)
+                    {
+                        throw new OrderConflictException(
+                            "Giao dịch này đã thất bại trước đó. Vui lòng sử dụng mã giao dịch mới để thử thanh toán lại.");
+                    }
+
+                    if (targetTxn.Status != PaymentStatus.Pending)
+                    {
+                        throw new OrderConflictException(
+                            "Giao dịch thanh toán đã hết hạn hoặc bị hủy, không thể tiếp tục xử lý.");
+                    }
+
+                    if (orderState.OrderStatus != OrderStatus.PendingPayment ||
+                        orderState.PaymentStatus != PaymentStatus.Pending ||
+                        orderState.PaymentRecordStatus != PaymentStatus.Pending)
+                    {
+                        throw new OrderConflictException("Đơn hàng không còn ở trạng thái chờ thanh toán.");
+                    }
+
+                    if (orderState.ExpiresAt.HasValue && orderState.ExpiresAt.Value <= now)
+                    {
+                        shouldExpireAfterRollback = true;
+                        throw new OrderConflictException("Đơn hàng đã quá hạn thanh toán.");
+                    }
+
+                    if (outcome == PaymentStatus.Paid)
+                    {
+                        var gatewayTxnNo = GenerateMockGatewayTxnNo(now);
+                        const string paidRawJson = "{\"mode\":\"MOCK_VNPAY\",\"outcome\":\"PAID\",\"responseCode\":\"00\"}";
+
+                        await _context.PaymentTransactions
+                            .Where(pt => pt.Id == targetTxn.Id && pt.Status == PaymentStatus.Pending)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(pt => pt.Status, PaymentStatus.Paid)
+                                .SetProperty(pt => pt.GatewayTxnNo, gatewayTxnNo)
+                                .SetProperty(pt => pt.BankCode, "MOCKBANK")
+                                .SetProperty(pt => pt.ResponseCode, "00")
+                                .SetProperty(pt => pt.IsSignatureValid, true)
+                                .SetProperty(pt => pt.RawResponse, paidRawJson)
+                                .SetProperty(pt => pt.CompletedAt, now), cancellationToken);
+
+                        await _context.Payments
+                            .Where(p => p.Id == orderState.PaymentId.Value)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(p => p.Status, PaymentStatus.Paid)
+                                .SetProperty(p => p.PaidAt, now)
+                                .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+
+                        await _context.Orders
+                            .Where(o => o.Id == orderId)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(o => o.OrderStatus, OrderStatus.Confirmed)
+                                .SetProperty(o => o.PaymentStatus, PaymentStatus.Paid)
+                                .SetProperty(o => o.PaidAt, now)
+                                .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                        // Inventory was already reserved at CheckoutAsync — MUST NOT reserve a second time.
+                    }
+                    else
+                    {
+                        // FAILED: Permanently mark current TxnRef as FAILED, keep Order in PENDING_PAYMENT until ExpiresAt,
+                        // and issue a brand-new Pending PaymentTransaction with a unique TxnRef for retry.
+                        const string failedRawJson = "{\"mode\":\"MOCK_VNPAY\",\"outcome\":\"FAILED\",\"responseCode\":\"24\"}";
+
+                        await _context.PaymentTransactions
+                            .Where(pt => pt.Id == targetTxn.Id && pt.Status == PaymentStatus.Pending)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(pt => pt.Status, PaymentStatus.Failed)
+                                .SetProperty(pt => pt.BankCode, "MOCKBANK")
+                                .SetProperty(pt => pt.ResponseCode, "24")
+                                .SetProperty(pt => pt.IsSignatureValid, true)
+                                .SetProperty(pt => pt.RawResponse, failedRawJson)
+                                .SetProperty(pt => pt.CompletedAt, now), cancellationToken);
+
+                        var retryTransaction = new PaymentTransaction
+                        {
+                            PaymentId = orderState.PaymentId.Value,
+                            TxnRef = GenerateTxnRef(now),
+                            Gateway = GatewayVnpay,
+                            Amount = orderState.PaymentAmount,
+                            Status = PaymentStatus.Pending,
+                            ExpiredAt = orderState.ExpiresAt,
+                            CreatedAt = now
+                        };
+                        _context.PaymentTransactions.Add(retryTransaction);
+
+                        try
+                        {
+                            await _context.SaveChangesAsync(cancellationToken);
+                        }
+                        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, TxnRefUniqueConstraint))
+                        {
+                            throw new OrderConflictException(
+                                "Không thể khởi tạo mã giao dịch thanh toán lại duy nhất. Vui lòng thử lại.");
+                        }
+                    }
+
+                    await transaction.CommitAsync(cancellationToken);
+                }
+            }
+            catch
+            {
+                await SafeRollbackAsync(transaction);
+                if (!shouldExpireAfterRollback)
+                    throw;
+            }
+        }
+
+        if (shouldExpireAfterRollback)
+        {
+            await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+            throw new OrderConflictException("Đơn hàng đã quá hạn thanh toán và đã tự động hủy.");
+        }
+
+        return await LoadOrderDetailOrThrowAsync(orderId, customerUserId, cancellationToken);
     }
 
-    public Task<int> ExpirePendingOrdersAsync(CancellationToken cancellationToken = default)
+    // ── Expiration ──────────────────────────────────────────────────────────
+
+    public async Task<int> ExpirePendingOrdersAsync(CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("ExpirePendingOrdersAsync sẽ triển khai ở Step 4.4.3D.");
+        var now = DateTime.UtcNow;
+
+        var overdueOrderIds = await _context.Orders
+            .AsNoTracking()
+            .Where(o =>
+                o.OrderStatus == OrderStatus.PendingPayment &&
+                o.PaymentStatus == PaymentStatus.Pending &&
+                o.ExpiresAt != null &&
+                o.ExpiresAt <= now)
+            .OrderBy(o => o.ExpiresAt)
+            .ThenBy(o => o.Id)
+            .Take(ExpirationBatchSize)
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
+
+        var expiredCount = 0;
+        foreach (var orderId in overdueOrderIds)
+        {
+            if (await ExpireOrderIfNeededAsync(orderId, cancellationToken))
+            {
+                expiredCount++;
+            }
+        }
+
+        return expiredCount;
     }
 
-    public Task<bool> ExpireOrderIfNeededAsync(
+    public async Task<bool> ExpireOrderIfNeededAsync(
         long orderId,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("ExpireOrderIfNeededAsync sẽ triển khai ở Step 4.4.3D.");
+        if (orderId <= 0)
+            return false;
+
+        var now = DateTime.UtcNow;
+
+        // Fast read-only pre-check avoids opening a write transaction for non-overdue orders.
+        var isCandidate = await _context.Orders
+            .AsNoTracking()
+            .AnyAsync(o =>
+                o.Id == orderId &&
+                o.OrderStatus == OrderStatus.PendingPayment &&
+                o.PaymentStatus == PaymentStatus.Pending &&
+                o.ExpiresAt != null &&
+                o.ExpiresAt <= now, cancellationToken);
+
+        if (!isCandidate)
+            return false;
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+        try
+        {
+            // Conditional atomic UPDATE acquires X-lock on Orders row and prevents double-release across concurrent callers.
+            var transitionedRows = await _context.Orders
+                .Where(o =>
+                    o.Id == orderId &&
+                    o.OrderStatus == OrderStatus.PendingPayment &&
+                    o.PaymentStatus == PaymentStatus.Pending &&
+                    o.ExpiresAt != null &&
+                    o.ExpiresAt <= now)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(o => o.OrderStatus, OrderStatus.Cancelled)
+                    .SetProperty(o => o.PaymentStatus, PaymentStatus.Expired)
+                    .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+            if (transitionedRows == 0)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return false;
+            }
+
+            var paymentId = await _context.Payments
+                .AsNoTracking()
+                .Where(p => p.OrderId == orderId)
+                .Select(p => (long?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (paymentId.HasValue)
+            {
+                await _context.Payments
+                    .Where(p => p.Id == paymentId.Value && p.Status == PaymentStatus.Pending)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(p => p.Status, PaymentStatus.Expired)
+                        .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+
+                await _context.PaymentTransactions
+                    .Where(pt => pt.PaymentId == paymentId.Value && pt.Status == PaymentStatus.Pending)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(pt => pt.Status, PaymentStatus.Expired)
+                        .SetProperty(pt => pt.CompletedAt, now), cancellationToken);
+            }
+
+            await ReleaseOrderInventoryReservationAsync(
+                orderId,
+                actorUserId: null,
+                now,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch
+        {
+            await SafeRollbackAsync(transaction);
+            throw;
+        }
     }
 
-    public Task<PagedResultDto<OrderSummaryDto>> GetOrdersAsync(
+    // ── Staff / Admin ───────────────────────────────────────────────────────
+
+    public async Task<PagedResultDto<OrderSummaryDto>> GetOrdersAsync(
         AdminOrderQueryParams query,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("GetOrdersAsync sẽ triển khai ở Step 4.4.3D.");
+        query ??= new AdminOrderQueryParams();
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 50);
+
+        OrderStatus? filterOrderStatus = null;
+        if (!string.IsNullOrWhiteSpace(query.OrderStatus))
+        {
+            filterOrderStatus = ParseOrderStatusFilter(query.OrderStatus);
+        }
+
+        PaymentStatus? filterPaymentStatus = null;
+        if (!string.IsNullOrWhiteSpace(query.PaymentStatus))
+        {
+            filterPaymentStatus = ParsePaymentStatusFilter(query.PaymentStatus);
+        }
+
+        PaymentMethod? filterPaymentMethod = null;
+        if (!string.IsNullOrWhiteSpace(query.PaymentMethod))
+        {
+            filterPaymentMethod = ParseCheckoutPaymentMethod(query.PaymentMethod);
+        }
+
+        // Keep overdue orders synchronized before returning operational listings.
+        await ExpirePendingOrdersAsync(cancellationToken);
+
+        IQueryable<Order> ordersQuery = _context.Orders.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            ordersQuery = ordersQuery.Where(o =>
+                o.OrderCode.Contains(term) ||
+                o.ReceiverName.Contains(term) ||
+                o.ReceiverPhone.Contains(term));
+        }
+
+        if (filterOrderStatus.HasValue)
+        {
+            ordersQuery = ordersQuery.Where(o => o.OrderStatus == filterOrderStatus.Value);
+        }
+
+        if (filterPaymentStatus.HasValue)
+        {
+            ordersQuery = ordersQuery.Where(o => o.PaymentStatus == filterPaymentStatus.Value);
+        }
+
+        if (filterPaymentMethod.HasValue)
+        {
+            ordersQuery = ordersQuery.Where(o => o.Payment != null && o.Payment.Method == filterPaymentMethod.Value);
+        }
+
+        if (query.RequiresReview.HasValue)
+        {
+            var requiresReview = query.RequiresReview.Value;
+            ordersQuery = ordersQuery.Where(o => o.Payment != null && o.Payment.RequiresReview == requiresReview);
+        }
+
+        return await ExecutePagedOrderSummaryQueryAsync(ordersQuery, page, pageSize, cancellationToken);
     }
 
-    public Task<OrderDetailDto> GetOrderDetailAsync(
+    public async Task<OrderDetailDto> GetOrderDetailAsync(
         long orderId,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("GetOrderDetailAsync sẽ triển khai ở Step 4.4.3D.");
+        if (orderId <= 0)
+            throw new OrderValidationException("OrderId phải là số nguyên dương.");
+
+        await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+
+        return await LoadOrderDetailOrThrowAsync(orderId, expectedCustomerUserId: null, cancellationToken);
     }
 
-    public Task<OrderDetailDto> UpdateOrderStatusAsync(
+    public async Task<OrderDetailDto> UpdateOrderStatusAsync(
         long orderId,
         UpdateOrderStatusDto dto,
         int actorUserId,
         CancellationToken cancellationToken = default)
     {
-        // Sẽ triển khai ở Step 4.4.3D.
-        throw new NotImplementedException("UpdateOrderStatusAsync sẽ triển khai ở Step 4.4.3D.");
+        if (orderId <= 0)
+            throw new OrderValidationException("OrderId phải là số nguyên dương.");
+
+        if (actorUserId <= 0)
+            throw new OrderValidationException("Không xác định được người thực hiện cập nhật trạng thái.");
+
+        if (dto == null)
+            throw new OrderValidationException("Dữ liệu cập nhật trạng thái đơn hàng không được để trống.");
+
+        var targetStatus = ParseAdminTargetOrderStatus(dto.TargetStatus);
+
+        // Expire overdue pending-payment orders before allowing operational state transitions.
+        await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken))
+        {
+            try
+            {
+                // Acquire X-lock on Orders row FIRST.
+                var lockedOrderRows = await _context.Orders
+                    .Where(o => o.Id == orderId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                if (lockedOrderRows == 0)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                var orderState = await _context.Orders
+                    .AsNoTracking()
+                    .Where(o => o.Id == orderId)
+                    .Select(o => new
+                    {
+                        o.OrderStatus,
+                        o.PaymentStatus,
+                        PaymentId = o.Payment != null ? (long?)o.Payment.Id : null,
+                        PaymentMethod = o.Payment != null ? (PaymentMethod?)o.Payment.Method : null,
+                        PaymentRecordStatus = o.Payment != null ? (PaymentStatus?)o.Payment.Status : null
+                    })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (orderState == null || !orderState.PaymentId.HasValue || !orderState.PaymentMethod.HasValue)
+                    throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+                switch (targetStatus)
+                {
+                    case OrderStatus.Processing:
+                        if (orderState.OrderStatus != OrderStatus.Confirmed)
+                        {
+                            throw new OrderConflictException(
+                                "Chỉ có thể chuyển sang PROCESSING từ trạng thái CONFIRMED.");
+                        }
+
+                        await _context.Orders
+                            .Where(o => o.Id == orderId)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(o => o.OrderStatus, OrderStatus.Processing)
+                                .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+                        break;
+
+                    case OrderStatus.Shipping:
+                        if (orderState.OrderStatus != OrderStatus.Processing)
+                        {
+                            throw new OrderConflictException(
+                                "Chỉ có thể chuyển sang SHIPPING từ trạng thái PROCESSING.");
+                        }
+
+                        await CommitOrderInventoryAtShippingAsync(orderId, actorUserId, now, cancellationToken);
+
+                        await _context.Orders
+                            .Where(o => o.Id == orderId)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(o => o.OrderStatus, OrderStatus.Shipping)
+                                .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+                        break;
+
+                    case OrderStatus.Completed:
+                        if (orderState.OrderStatus != OrderStatus.Shipping)
+                        {
+                            throw new OrderConflictException(
+                                "Chỉ có thể chuyển sang COMPLETED từ trạng thái SHIPPING.");
+                        }
+
+                        var markCodAsPaid =
+                            orderState.PaymentMethod.Value == PaymentMethod.Cod &&
+                            orderState.PaymentRecordStatus == PaymentStatus.Pending;
+
+                        if (markCodAsPaid)
+                        {
+                            await _context.Orders
+                                .Where(o => o.Id == orderId)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(o => o.OrderStatus, OrderStatus.Completed)
+                                    .SetProperty(o => o.PaymentStatus, PaymentStatus.Paid)
+                                    .SetProperty(o => o.PaidAt, now)
+                                    .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                            await _context.Payments
+                                .Where(p => p.Id == orderState.PaymentId.Value)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(p => p.Status, PaymentStatus.Paid)
+                                    .SetProperty(p => p.PaidAt, now)
+                                    .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+                        }
+                        else
+                        {
+                            await _context.Orders
+                                .Where(o => o.Id == orderId)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(o => o.OrderStatus, OrderStatus.Completed)
+                                    .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+                        }
+                        break;
+
+                    case OrderStatus.Cancelled:
+                        if (orderState.OrderStatus != OrderStatus.PendingPayment &&
+                            orderState.OrderStatus != OrderStatus.Confirmed &&
+                            orderState.OrderStatus != OrderStatus.Processing)
+                        {
+                            throw new OrderConflictException(
+                                "Chỉ có thể hủy đơn hàng trước khi chuyển sang trạng thái SHIPPING.");
+                        }
+
+                        var isPaidVnpay =
+                            orderState.PaymentMethod.Value == PaymentMethod.Vnpay &&
+                            (orderState.PaymentStatus == PaymentStatus.Paid ||
+                             orderState.PaymentRecordStatus == PaymentStatus.Paid);
+
+                        if (isPaidVnpay)
+                        {
+                            // Preserve Paid status and flag RequiresReview for manual refund processing.
+                            await _context.Orders
+                                .Where(o => o.Id == orderId)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(o => o.OrderStatus, OrderStatus.Cancelled)
+                                    .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                            await _context.Payments
+                                .Where(p => p.Id == orderState.PaymentId.Value)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(p => p.RequiresReview, true)
+                                    .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+                        }
+                        else
+                        {
+                            await _context.Orders
+                                .Where(o => o.Id == orderId)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(o => o.OrderStatus, OrderStatus.Cancelled)
+                                    .SetProperty(o => o.PaymentStatus, PaymentStatus.Cancelled)
+                                    .SetProperty(o => o.UpdatedAt, now), cancellationToken);
+
+                            await _context.Payments
+                                .Where(p => p.Id == orderState.PaymentId.Value)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(p => p.Status, PaymentStatus.Cancelled)
+                                    .SetProperty(p => p.UpdatedAt, now), cancellationToken);
+
+                            await _context.PaymentTransactions
+                                .Where(pt => pt.PaymentId == orderState.PaymentId.Value && pt.Status == PaymentStatus.Pending)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(pt => pt.Status, PaymentStatus.Cancelled)
+                                    .SetProperty(pt => pt.CompletedAt, now), cancellationToken);
+                        }
+
+                        await ReleaseOrderInventoryReservationAsync(orderId, actorUserId, now, cancellationToken);
+                        break;
+
+                    default:
+                        throw new OrderValidationException(
+                            "Trạng thái đích chỉ chấp nhận: PROCESSING, SHIPPING, COMPLETED, CANCELLED.");
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await SafeRollbackAsync(transaction);
+                throw;
+            }
+        }
+
+        return await LoadOrderDetailOrThrowAsync(orderId, expectedCustomerUserId: null, cancellationToken);
     }
 
     // ── Private Helpers ─────────────────────────────────────────────────────
@@ -429,6 +1166,242 @@ public partial class OrderService : IOrderService
         long UnitPrice,
         int Quantity,
         long LineTotal);
+
+    private async Task ExpireOverdueOrdersForCustomerAsync(
+        int customerUserId,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+
+        var overdueIds = await _context.Orders
+            .AsNoTracking()
+            .Where(o =>
+                o.UserId == customerUserId &&
+                o.OrderStatus == OrderStatus.PendingPayment &&
+                o.PaymentStatus == PaymentStatus.Pending &&
+                o.ExpiresAt != null &&
+                o.ExpiresAt <= now)
+            .OrderBy(o => o.ExpiresAt)
+            .ThenBy(o => o.Id)
+            .Take(ExpirationBatchSize)
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var orderId in overdueIds)
+        {
+            await ExpireOrderIfNeededAsync(orderId, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Releases reserved inventory for all items of an order in BookId ASC order and records ORDER_RELEASE logs.
+    /// Must be invoked inside an active database transaction while holding X-lock on the parent Order row.
+    /// </summary>
+    private async Task ReleaseOrderInventoryReservationAsync(
+        long orderId,
+        int? actorUserId,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var items = await _context.OrderItems
+            .AsNoTracking()
+            .Where(oi => oi.OrderId == orderId)
+            .OrderBy(oi => oi.BookId)
+            .Select(oi => new { oi.BookId, oi.Quantity, oi.BookTitleSnapshot })
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in items)
+        {
+            var releasedRows = await _context.Inventory
+                .Where(i => i.BookId == item.BookId && i.QuantityReserved >= item.Quantity)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(i => i.QuantityReserved, i => i.QuantityReserved - item.Quantity)
+                    .SetProperty(i => i.UpdatedAt, now), cancellationToken);
+
+            if (releasedRows == 0)
+            {
+                throw new OrderConflictException(
+                    $"Không thể giải phóng tồn kho đang giữ cho sách \"{item.BookTitleSnapshot}\".");
+            }
+
+            _context.InventoryLogs.Add(new InventoryLog
+            {
+                BookId = item.BookId,
+                ChangeQty = 0,
+                QuantityOnHandChange = 0,
+                QuantityReservedChange = -item.Quantity,
+                Reason = ReasonOrderRelease,
+                OrderId = orderId,
+                CreatedBy = actorUserId,
+                CreatedAt = now
+            });
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Deducts both QuantityOnHand and QuantityReserved in BookId ASC order when an order enters SHIPPING,
+    /// recording ORDER_CONFIRM audit logs. Must be called inside an active transaction holding X-lock on Orders.
+    /// </summary>
+    private async Task CommitOrderInventoryAtShippingAsync(
+        long orderId,
+        int actorUserId,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var items = await _context.OrderItems
+            .AsNoTracking()
+            .Where(oi => oi.OrderId == orderId)
+            .OrderBy(oi => oi.BookId)
+            .Select(oi => new { oi.BookId, oi.Quantity, oi.BookTitleSnapshot })
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in items)
+        {
+            var confirmedRows = await _context.Inventory
+                .Where(i =>
+                    i.BookId == item.BookId &&
+                    i.QuantityOnHand >= item.Quantity &&
+                    i.QuantityReserved >= item.Quantity)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(i => i.QuantityOnHand, i => i.QuantityOnHand - item.Quantity)
+                    .SetProperty(i => i.QuantityReserved, i => i.QuantityReserved - item.Quantity)
+                    .SetProperty(i => i.UpdatedAt, now), cancellationToken);
+
+            if (confirmedRows == 0)
+            {
+                throw new OrderConflictException(
+                    $"Tồn kho hiện tại không đủ để xuất giao sách \"{item.BookTitleSnapshot}\".");
+            }
+
+            _context.InventoryLogs.Add(new InventoryLog
+            {
+                BookId = item.BookId,
+                ChangeQty = -item.Quantity,
+                QuantityOnHandChange = -item.Quantity,
+                QuantityReservedChange = -item.Quantity,
+                Reason = ReasonOrderConfirm,
+                OrderId = orderId,
+                CreatedBy = actorUserId,
+                CreatedAt = now
+            });
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<PagedResultDto<OrderSummaryDto>> ExecutePagedOrderSummaryQueryAsync(
+        IQueryable<Order> ordersQuery,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var totalCount = await ordersQuery.CountAsync(cancellationToken);
+
+        var rows = await ordersQuery
+            .OrderByDescending(o => o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(o => new
+            {
+                o.Id,
+                o.OrderCode,
+                o.ReceiverName,
+                o.ReceiverPhone,
+                o.OrderStatus,
+                o.PaymentStatus,
+                PaymentMethod = o.Payment != null ? (PaymentMethod?)o.Payment.Method : null,
+                RequiresReview = o.Payment != null && o.Payment.RequiresReview,
+                TotalItems = o.OrderItems.Sum(i => i.Quantity),
+                o.Subtotal,
+                o.ShippingFee,
+                o.DiscountAmount,
+                o.TotalAmount,
+                o.ExpiresAt,
+                o.PaidAt,
+                o.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new OrderSummaryDto
+        {
+            Id = r.Id,
+            OrderCode = r.OrderCode,
+            ReceiverName = r.ReceiverName,
+            ReceiverPhone = r.ReceiverPhone,
+            OrderStatus = OrderStatusToString(r.OrderStatus),
+            PaymentStatus = PaymentStatusToString(r.PaymentStatus),
+            PaymentMethod = r.PaymentMethod.HasValue ? PaymentMethodToString(r.PaymentMethod.Value) : string.Empty,
+            TotalItems = r.TotalItems,
+            Subtotal = r.Subtotal,
+            ShippingFee = r.ShippingFee,
+            DiscountAmount = r.DiscountAmount,
+            TotalAmount = r.TotalAmount,
+            RequiresReview = r.RequiresReview,
+            ExpiresAt = r.ExpiresAt,
+            PaidAt = r.PaidAt,
+            CreatedAt = r.CreatedAt
+        }).ToList();
+
+        return new PagedResultDto<OrderSummaryDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize)
+        };
+    }
+
+    private async Task<OrderDetailDto> LoadOrderDetailOrThrowAsync(
+        long orderId,
+        int? expectedCustomerUserId,
+        CancellationToken cancellationToken)
+    {
+        var query = _context.Orders
+            .AsNoTracking()
+            .Include(o => o.OrderItems)
+            .Include(o => o.Payment)
+                .ThenInclude(p => p!.Transactions)
+            .Where(o => o.Id == orderId);
+
+        if (expectedCustomerUserId.HasValue)
+        {
+            query = query.Where(o => o.UserId == expectedCustomerUserId.Value);
+        }
+
+        var order = await query.FirstOrDefaultAsync(cancellationToken);
+        if (order == null || order.Payment == null)
+            throw new OrderNotFoundException($"Không tìm thấy đơn hàng #{orderId}.");
+
+        var relevantTxn = SelectSummaryTransaction(order.Payment);
+        return BuildOrderDetailDto(order, order.Payment, relevantTxn);
+    }
+
+    /// <summary>
+    /// Selects the sanitized transaction to expose in PaymentSummaryDto:
+    /// null for COD; for VNPAY prefers Paid transaction, then active Pending retry transaction, then latest.
+    /// </summary>
+    private static PaymentTransaction? SelectSummaryTransaction(Payment payment)
+    {
+        if (payment.Method != PaymentMethod.Vnpay || payment.Transactions.Count == 0)
+            return null;
+
+        return payment.Transactions
+                   .OrderByDescending(t => t.CompletedAt ?? t.CreatedAt)
+                   .ThenByDescending(t => t.Id)
+                   .FirstOrDefault(t => t.Status == PaymentStatus.Paid)
+               ?? payment.Transactions
+                   .OrderByDescending(t => t.CreatedAt)
+                   .ThenByDescending(t => t.Id)
+                   .FirstOrDefault(t => t.Status == PaymentStatus.Pending)
+               ?? payment.Transactions
+                   .OrderByDescending(t => t.CreatedAt)
+                   .ThenByDescending(t => t.Id)
+                   .FirstOrDefault();
+    }
 
     [GeneratedRegex(@"^[0-9+\-\s]{8,20}$")]
     private static partial Regex ReceiverPhoneRegex();
@@ -468,6 +1441,62 @@ public partial class OrderService : IOrderService
         };
     }
 
+    private static PaymentStatus ParseMockOutcome(string? value)
+    {
+        var trimmed = value?.Trim();
+        return trimmed switch
+        {
+            "PAID" => PaymentStatus.Paid,
+            "FAILED" => PaymentStatus.Failed,
+            _ => throw new OrderValidationException("Kết quả thanh toán mô phỏng chỉ chấp nhận PAID hoặc FAILED.")
+        };
+    }
+
+    private static OrderStatus ParseOrderStatusFilter(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed switch
+        {
+            "PENDING_PAYMENT" => OrderStatus.PendingPayment,
+            "CONFIRMED" => OrderStatus.Confirmed,
+            "PROCESSING" => OrderStatus.Processing,
+            "SHIPPING" => OrderStatus.Shipping,
+            "COMPLETED" => OrderStatus.Completed,
+            "CANCELLED" => OrderStatus.Cancelled,
+            _ => throw new OrderValidationException(
+                "OrderStatus chỉ chấp nhận: PENDING_PAYMENT, CONFIRMED, PROCESSING, SHIPPING, COMPLETED, CANCELLED.")
+        };
+    }
+
+    private static PaymentStatus ParsePaymentStatusFilter(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed switch
+        {
+            "PENDING" => PaymentStatus.Pending,
+            "PAID" => PaymentStatus.Paid,
+            "FAILED" => PaymentStatus.Failed,
+            "CANCELLED" => PaymentStatus.Cancelled,
+            "EXPIRED" => PaymentStatus.Expired,
+            _ => throw new OrderValidationException(
+                "PaymentStatus chỉ chấp nhận: PENDING, PAID, FAILED, CANCELLED, EXPIRED.")
+        };
+    }
+
+    private static OrderStatus ParseAdminTargetOrderStatus(string? value)
+    {
+        var trimmed = value?.Trim();
+        return trimmed switch
+        {
+            "PROCESSING" => OrderStatus.Processing,
+            "SHIPPING" => OrderStatus.Shipping,
+            "COMPLETED" => OrderStatus.Completed,
+            "CANCELLED" => OrderStatus.Cancelled,
+            _ => throw new OrderValidationException(
+                "Trạng thái đích chỉ chấp nhận: PROCESSING, SHIPPING, COMPLETED, CANCELLED.")
+        };
+    }
+
     /// <summary>
     /// Generates a 25-character ASCII OrderCode (fits varchar(30) UQ_Orders_OrderCode).
     /// Format: ORD + yyyyMMddHHmmss (14) + 8 uppercase cryptographic hex chars.
@@ -484,6 +1513,14 @@ public partial class OrderService : IOrderService
     private static string GenerateTxnRef(DateTime utcNow)
     {
         return $"VNP{utcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}{RandomNumberGenerator.GetHexString(12, lowercase: false)}";
+    }
+
+    /// <summary>
+    /// Generates a 27-character ASCII mock gateway reference (fits varchar(100) GatewayTxnNo).
+    /// </summary>
+    private static string GenerateMockGatewayTxnNo(DateTime utcNow)
+    {
+        return $"MOCK{utcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}{RandomNumberGenerator.GetHexString(6, lowercase: false)}";
     }
 
     private static OrderDetailDto BuildOrderDetailDto(
@@ -531,8 +1568,8 @@ public partial class OrderService : IOrderService
                 Status = PaymentStatusToString(payment.Status),
                 RequiresReview = payment.RequiresReview,
                 PaidAt = payment.PaidAt,
-                TxnRef = transaction?.TxnRef,
-                ExpiredAt = transaction?.ExpiredAt
+                TxnRef = payment.Method == PaymentMethod.Vnpay ? transaction?.TxnRef : null,
+                ExpiredAt = payment.Method == PaymentMethod.Vnpay ? transaction?.ExpiredAt : null
             }
         };
     }
