@@ -5,6 +5,9 @@ import { Home } from './pages/Home'
 import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
 import { CartPage } from './pages/Cart'
+import { CheckoutPage } from './pages/Checkout'
+import { MyOrdersPage } from './pages/Orders'
+import { OrderDetailPage } from './pages/OrderDetail'
 import { CartProvider } from './context/CartContext'
 import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/Login'
@@ -12,17 +15,24 @@ import { RegisterPage } from './pages/Register'
 import { AdminCategoriesPage } from './pages/AdminCategories'
 import { AdminBooksPage } from './pages/AdminBooks'
 import { AdminInventoryPage } from './pages/AdminInventory'
+import { AdminOrdersPage } from './pages/AdminOrders'
+import { AdminSettingsPage } from './pages/AdminSettings'
 
 type AppRoute =
   | { name: 'home' }
   | { name: 'books'; categorySlug?: string; searchQuery?: string }
   | { name: 'book-detail'; bookId: string }
   | { name: 'cart' }
+  | { name: 'checkout' }
+  | { name: 'orders' }
+  | { name: 'order-detail'; orderId: string }
   | { name: 'login' }
   | { name: 'register' }
   | { name: 'admin-categories' }
   | { name: 'admin-books' }
   | { name: 'admin-inventory' }
+  | { name: 'admin-orders' }
+  | { name: 'admin-settings' }
 
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
@@ -37,6 +47,27 @@ function parseHashRoute(hashString: string): AppRoute {
 
   if (hash === '#admin/inventory' || hash === '#/admin/inventory') {
     return { name: 'admin-inventory' }
+  }
+
+  if (hash === '#admin/orders' || hash === '#/admin/orders') {
+    return { name: 'admin-orders' }
+  }
+
+  if (hash === '#admin/settings' || hash === '#/admin/settings') {
+    return { name: 'admin-settings' }
+  }
+
+  if (hash === '#checkout' || hash === '#/checkout') {
+    return { name: 'checkout' }
+  }
+
+  const orderDetailMatch = hash.match(/^#\/?orders\/([^/?#]+)$/)
+  if (orderDetailMatch && orderDetailMatch[1]) {
+    return { name: 'order-detail', orderId: decodeURIComponent(orderDetailMatch[1]) }
+  }
+
+  if (hash === '#orders' || hash === '#/orders') {
+    return { name: 'orders' }
   }
 
   const detailMatch = hash.match(/^#\/?books\/([^/?#]+)$/)
@@ -119,6 +150,12 @@ function App() {
             />
           ) : currentRoute.name === 'cart' ? (
             <CartPage />
+          ) : currentRoute.name === 'checkout' ? (
+            <CheckoutPage />
+          ) : currentRoute.name === 'orders' ? (
+            <MyOrdersPage />
+          ) : currentRoute.name === 'order-detail' ? (
+            <OrderDetailPage orderId={currentRoute.orderId} />
           ) : currentRoute.name === 'login' ? (
             <LoginPage />
           ) : currentRoute.name === 'register' ? (
@@ -129,6 +166,10 @@ function App() {
             <AdminBooksPage />
           ) : currentRoute.name === 'admin-inventory' ? (
             <AdminInventoryPage />
+          ) : currentRoute.name === 'admin-orders' ? (
+            <AdminOrdersPage />
+          ) : currentRoute.name === 'admin-settings' ? (
+            <AdminSettingsPage />
           ) : (
             <Home />
           )}

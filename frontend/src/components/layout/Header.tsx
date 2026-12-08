@@ -13,7 +13,9 @@ export function Header() {
   const navLinks = [
     { label: 'Trang chủ', href: '#/discover' },
     { label: 'Mục lục', href: '#/books' },
-    { label: 'Thể loại', href: '#categories' },
+    ...(authStatus === 'authenticated' && user?.role === 'Customer'
+      ? [{ label: 'Đơn hàng', href: '#/orders' }]
+      : [{ label: 'Thể loại', href: '#categories' }]),
     ...(authStatus === 'authenticated' && user?.role === 'Admin'
       ? [{ label: 'QL Danh mục', href: '#/admin/categories' }]
       : []),
@@ -21,6 +23,8 @@ export function Header() {
       ? [
           { label: 'QL Sách', href: '#/admin/books' },
           { label: 'QL Kho', href: '#/admin/inventory' },
+          { label: 'QL Đơn hàng', href: '#/admin/orders' },
+          { label: 'Phí ship', href: '#/admin/settings' },
         ]
       : []),
   ]

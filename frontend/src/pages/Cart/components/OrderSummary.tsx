@@ -13,7 +13,7 @@ export function OrderSummary({
   isEmpty,
   hasUnavailableItems,
 }: OrderSummaryProps) {
-  const canCheckout = false
+  const canCheckout = !isEmpty && !hasUnavailableItems
 
   return (
     <div className="bg-white border-[1.5px] border-[#111111] sticky top-24">
@@ -42,7 +42,7 @@ export function OrderSummary({
           <div className="flex justify-between items-start">
             <span className="text-[#555550]">Phí vận chuyển</span>
             <span className="text-xs text-[#555550] ml-4 text-right">
-              Tính khi thanh toán
+              Tính theo cấu hình khi thanh toán
             </span>
           </div>
 
@@ -65,18 +65,23 @@ export function OrderSummary({
           </div>
         )}
 
-        <div className="space-y-3 pt-1">
-          <button
-            type="button"
-            disabled={!canCheckout || isEmpty || hasUnavailableItems}
-            className="w-full py-3.5 px-6 bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-[0.14em] cursor-not-allowed opacity-45 select-none"
-          >
-            Tiến hành thanh toán
-          </button>
-
-          <p className="text-xs text-[#555550] bg-[#F8F8F5] border border-[#D4D1C7] p-3 leading-relaxed">
-            Bước thanh toán (Checkout) đang được hoàn thiện ở phần tiếp theo của hệ thống đơn hàng.
-          </p>
+        <div className="pt-1">
+          {canCheckout ? (
+            <a
+              href="#/checkout"
+              className="block w-full text-center py-3.5 px-6 bg-[#D9381E] hover:bg-[#111111] text-white font-mono text-xs font-bold uppercase tracking-[0.14em] transition-colors"
+            >
+              Tiến hành thanh toán &rarr;
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="w-full py-3.5 px-6 bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-[0.14em] cursor-not-allowed opacity-40 select-none"
+            >
+              Tiến hành thanh toán
+            </button>
+          )}
         </div>
       </div>
     </div>
