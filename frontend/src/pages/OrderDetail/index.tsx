@@ -8,6 +8,7 @@ import {
   getOrderStatusLabel,
   getPaymentMethodLabel,
   getPaymentStatusLabel,
+  parseUtcIsoDate,
   submitMockVnpayCallback,
 } from '../../services/orderService'
 import type { MockVnpayOutcome, OrderDetailDto } from '../../types/order'
@@ -20,11 +21,10 @@ function formatRemainingCountdown(expiresAtIso: string | null, nowMs: number): {
   expired: boolean
   label: string
 } {
-  if (!expiresAtIso) return { expired: false, label: '—' }
-  const targetMs = new Date(expiresAtIso).getTime()
-  if (Number.isNaN(targetMs)) return { expired: false, label: '—' }
+  const targetDate = parseUtcIsoDate(expiresAtIso)
+  if (!targetDate) return { expired: false, label: '—' }
 
-  const diffSec = Math.floor((targetMs - nowMs) / 1000)
+  const diffSec = Math.floor((targetDate.getTime() - nowMs) / 1000)
   if (diffSec <= 0) {
     return { expired: true, label: '00:00' }
   }
@@ -91,8 +91,8 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
     const timer = setInterval(() => {
       const current = Date.now()
       setNowMs(current)
-      const expiresMs = new Date(order.expiresAt!).getTime()
-      if (!Number.isNaN(expiresMs) && current >= expiresMs) {
+      const expiresDate = parseUtcIsoDate(order.expiresAt)
+      if (expiresDate && current >= expiresDate.getTime()) {
         clearInterval(timer)
         void loadDetail()
       }
