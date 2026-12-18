@@ -11,10 +11,11 @@ obj/
 *.user
 *.suo
 
-# IDE
+# IDE & AI Skills
 .vscode/
 .idea/
 .agy/
+.agents/
 
 # OS
 .DS_Store
