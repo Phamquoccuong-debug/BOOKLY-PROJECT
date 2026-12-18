@@ -1,19 +1,46 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { formatPriceVnd, getPublicBooks } from '../../../services/bookService'
 import type { BookListItem } from '../../../types/book'
+
+interface HeroSlideCopy {
+  eyebrow: string
+  title: string
+  subtitle: string
+  ctaLabel: string
+  ctaHref: string
+}
+
+const HERO_SLIDES: HeroSlideCopy[] = [
+  {
+    eyebrow: 'BIÊN TẬP VIÊN LỰA CHỌN',
+    title: 'Khám Phá Cuốn Sách Yêu Thích Tiếp Theo Của Bạn',
+    subtitle:
+      'Tuyển chọn những đầu sách hay thuộc nhiều lĩnh vực, tra cứu thông tin rõ ràng và đặt mua nhanh chóng với tồn kho cập nhật trực tiếp.',
+    ctaLabel: 'Khám phá ngay',
+    ctaHref: '#/books',
+  },
+  {
+    eyebrow: 'SÁCH MỚI PHÁT HÀNH',
+    title: 'Những Tựa Sách Mới Cập Bến Kho BOOKLY',
+    subtitle:
+      'Cập nhật liên tục các ấn phẩm mới nhất, hỗ trợ giao hàng toàn quốc cùng thanh toán linh hoạt qua COD hoặc VNPAY.',
+    ctaLabel: 'Xem sách mới',
+    ctaHref: '#/books',
+  },
+]
 
 export function HeroSection() {
   const [books, setBooks] = useState<BookListItem[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
   const [loading, setLoading] = useState<boolean>(true)
-  const [searchTerm, setSearchTerm] = useState('')
+  const [activeSlide, setActiveSlide] = useState<number>(0)
 
   useEffect(() => {
     let isMounted = true
 
     async function loadHeroBooks() {
       setLoading(true)
-      const res = await getPublicBooks({ sort: 'newest', page: 1, pageSize: 2 })
+      const res = await getPublicBooks({ sort: 'newest', page: 1, pageSize: 4 })
       if (!isMounted) return
       if (res.ok) {
         setBooks(res.data.items)
@@ -31,133 +58,91 @@ export function HeroSection() {
     }
   }, [])
 
-  const handleHeroSearch = (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = searchTerm.trim()
-    window.location.hash = trimmed
-      ? `#/books?search=${encodeURIComponent(trimmed)}`
-      : '#/books'
-  }
+  const slideCount = books.length >= 4 ? 2 : 1
+  const safeSlideIndex = activeSlide % slideCount
+  const currentSlide = HERO_SLIDES[safeSlideIndex]
+  const visiblePair =
+    safeSlideIndex === 1 && books.length >= 4 ? books.slice(2, 4) : books.slice(0, 2)
 
   return (
-    <section aria-labelledby="hero-heading" className="bg-[#F8F8F5] border-b-[1.5px] border-[#111111]">
+    <section aria-labelledby="hero-heading" className="bg-white pt-6 pb-8 sm:pt-8 sm:pb-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* LEFT COLUMN: Swiss Display Headline + Live Search */}
-          <div className="lg:col-span-7 py-10 sm:py-14 lg:py-16 lg:pr-10 lg:border-r-[1.5px] lg:border-[#111111] flex flex-col justify-between gap-10">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-[#555550]">
-              <span>INDEX 00 / HIỆU SÁCH TRỰC TUYẾN</span>
-              {!loading && <span className="tabular-nums">{totalCount} ĐẦU SÁCH</span>}
-            </div>
+        <div className="relative rounded-none bg-[#F7EFE6] border border-[#E2D6C5] overflow-hidden px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+          <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+            {/* LEFT: Editorial Copy + Primary CTA */}
+            <div className="lg:col-span-6 space-y-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#B63A2E]">
+                  {currentSlide.eyebrow}
+                </span>
+                {!loading && totalCount > 0 && (
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-none bg-white border border-[#DFD3C2] text-[#374151] tabular-nums">
+                    {totalCount} đầu sách đang mở bán
+                  </span>
+                )}
+              </div>
 
-            <div className="space-y-5">
               <h1
                 id="hero-heading"
-                className="text-4xl sm:text-5xl lg:text-[56px] font-black uppercase text-[#111111] tracking-[-0.03em] leading-[1.04]"
+                className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1F2937] tracking-[-0.015em] leading-[1.18]"
               >
-                Đọc rõ.
-                <br />
-                Chọn đúng.
-                <br />
-                Đặt nhanh.
+                {currentSlide.title}
               </h1>
 
-              <p className="text-sm sm:text-base text-[#444440] max-w-lg leading-relaxed">
-                Tra cứu trực tiếp đầu sách, tác giả và tồn kho khả dụng theo thời gian thực tại BOOKLY.
+              <p className="text-sm sm:text-base text-[#374151] leading-relaxed max-w-xl">
+                {currentSlide.subtitle}
               </p>
-            </div>
 
-            <div className="space-y-4">
-              <form onSubmit={handleHeroSearch} className="flex flex-col sm:flex-row items-stretch">
-                <input
-                  id="hero-search"
-                  name="heroSearch"
-                  type="search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Tìm theo tên sách, tác giả, mã ISBN..."
-                  aria-label="Tìm kiếm đầu sách trên trang chủ"
-                  className="flex-1 px-4 py-3.5 text-sm bg-white text-[#111111] placeholder:text-[#6B6A65] border-[1.5px] border-[#111111] rounded-none focus:outline-hidden focus:border-[#D9381E]"
-                />
-                <button
-                  type="submit"
-                  className="px-7 py-3.5 bg-[#D9381E] hover:bg-[#111111] text-white text-xs font-mono font-bold uppercase tracking-[0.14em] border-[1.5px] border-[#111111] sm:border-l-0 transition-colors cursor-pointer"
-                >
-                  Tìm kiếm
-                </button>
-              </form>
-
-              <div className="pt-3 border-t border-[#D4D1C7] flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-wider text-[#555550]">
-                <span>GIAO HÀNG TOÀN QUỐC • COD &amp; VNPAY</span>
+              <div className="pt-2 flex flex-wrap items-center gap-3.5">
                 <a
-                  href="#/books"
-                  className="font-bold text-[#111111] hover:text-[#D9381E] transition-colors"
+                  href={currentSlide.ctaHref}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-none bg-[#B63A2E] hover:bg-[#9E2E24] active:bg-[#82231C] text-white text-sm font-semibold transition-colors"
                 >
-                  MỤC LỤC SÁCH &rarr;
+                  <span>{currentSlide.ctaLabel}</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </a>
+                <a
+                  href="#categories"
+                  className="inline-flex items-center gap-1.5 px-5 py-3 rounded-none bg-white hover:border-[#B63A2E] border border-[#D8CBB9] text-sm font-semibold text-[#1F2937] hover:text-[#B63A2E] transition-colors"
+                >
+                  Xem theo thể loại
                 </a>
               </div>
             </div>
-          </div>
 
-          {/* RIGHT COLUMN: Framed Latest Real Editions (Straight Swiss Grid) */}
-          <div className="lg:col-span-5 py-10 lg:py-12 lg:pl-10 flex flex-col justify-between gap-6 border-t-[1.5px] lg:border-t-0 border-[#111111]">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-[#555550]">
-              <span>00 / MỚI CẬP NHẬT</span>
-              <span>TRỰC TIẾP TỪ KHO</span>
-            </div>
-
-            {loading ? (
-              <div className="grid grid-cols-2 gap-4 animate-pulse" aria-hidden="true">
-                {[0, 1].map((i) => (
-                  <div key={i} className="border border-[#D4D1C7] bg-white p-3.5 space-y-3">
-                    <div className="w-full aspect-[2/3] bg-[#E6E4DC]" />
-                    <div className="h-4 w-3/4 bg-[#E6E4DC]" />
-                    <div className="h-3 w-1/2 bg-[#ECEAE3]" />
-                  </div>
-                ))}
-              </div>
-            ) : books.length === 0 ? (
-              <div className="border-[1.5px] border-[#111111] bg-[#F0EFEA] p-8 my-auto space-y-4">
-                <p className="font-mono text-xs uppercase tracking-widest text-[#D9381E]">
-                  KHO SÁCH ĐANG CẬP NHẬT
-                </p>
-                <h2 className="text-xl font-black uppercase tracking-tight text-[#111111]">
-                  Chưa có ấn phẩm công khai
-                </h2>
-                <p className="text-xs text-[#444440] leading-relaxed">
-                  Các đầu sách mới sẽ xuất hiện ngay tại đây khi được mở bán trong hệ thống.
-                </p>
-                <a
-                  href="#/books"
-                  className="inline-block px-4 py-2.5 bg-[#111111] text-[#F8F8F5] font-mono text-xs font-bold uppercase tracking-wider hover:bg-[#D9381E] transition-colors"
+            {/* RIGHT: Editorial Staggered Twin Real Book Showcase (Straight 0px Frames) */}
+            <div className="lg:col-span-6 flex items-center justify-center">
+              {loading ? (
+                <div
+                  className="flex items-start justify-center gap-5 py-2 animate-pulse"
+                  aria-hidden="true"
                 >
-                  Xem mục lục &rarr;
-                </a>
-              </div>
-            ) : (
-              <div
-                className={`grid gap-4 my-auto ${
-                  books.length === 1 ? 'grid-cols-1 max-w-xs mx-auto w-full' : 'grid-cols-2'
-                }`}
-              >
-                {books.map((book, idx) => {
-                  const isOutOfStock = book.availableStock <= 0
-                  return (
-                    <a
-                      key={book.id}
-                      href={`#/books/${book.id}`}
-                      aria-label={`Xem chi tiết ${book.title}`}
-                      className="group border border-[#111111] bg-white hover:border-[#D9381E] transition-colors flex flex-col justify-between"
-                    >
-                      <div className="px-3 py-2 border-b border-[#D4D1C7] flex items-center justify-between font-mono text-[10px] uppercase">
-                        <span className="text-[#555550]">{String(idx + 1).padStart(2, '0')}</span>
-                        <span className={isOutOfStock ? 'text-[#D9381E] font-bold' : 'text-[#111111]'}>
-                          {isOutOfStock ? 'HẾT HÀNG' : `CÒN ${book.availableStock}`}
-                        </span>
-                      </div>
+                  <div className="w-36 sm:w-44 aspect-[2/3] rounded-none bg-[#E8DCCD]" />
+                  <div className="w-36 sm:w-44 aspect-[2/3] rounded-none bg-[#E8DCCD] sm:mt-6" />
+                </div>
+              ) : visiblePair.length === 0 ? (
+                <div className="w-full max-w-sm rounded-none bg-white border border-[#DFD3C2] p-6 text-center space-y-2">
+                  <p className="font-serif text-base font-bold text-[#1F2937]">
+                    Kho sách đang được cập nhật
+                  </p>
+                  <p className="text-xs text-[#4B5563]">
+                    Các đầu sách mới nhất sẽ xuất hiện ngay tại đây khi được mở bán.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start justify-center gap-5 sm:gap-6 py-1">
+                  {visiblePair.map((book, idx) => {
+                    const staggerClass =
+                      visiblePair.length === 2 && idx === 1 ? 'sm:mt-6' : ''
 
-                      <div className="p-3 bg-[#F0EFEA]">
-                        <div className="w-full aspect-[2/3] overflow-hidden bg-[#111111] text-[#F8F8F5] flex flex-col justify-between">
+                    return (
+                      <a
+                        key={book.id}
+                        href={`#/books/${book.id}`}
+                        aria-label={`Xem chi tiết ${book.title} — ${formatPriceVnd(book.price)}`}
+                        className={`group block w-36 sm:w-44 lg:w-48 bg-white p-2.5 border border-[#DDD1C0] hover:border-[#B63A2E] transition-colors ${staggerClass}`}
+                      >
+                        <div className="w-full aspect-[2/3] rounded-none overflow-hidden bg-[#2F3E46] border border-[#EFE7DC]">
                           {book.coverImageUrl ? (
                             <img
                               src={book.coverImageUrl}
@@ -165,41 +150,54 @@ export function HeroSection() {
                               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                             />
                           ) : (
-                            <div className="w-full h-full p-3.5 flex flex-col justify-between bg-[#1F1F1D] text-[#F8F8F5]">
-                              <span className="font-mono text-[9px] uppercase tracking-widest text-white/60 truncate">
+                            <div className="w-full h-full p-4 flex flex-col justify-between bg-[#8C332B] text-[#FAF5EE]">
+                              <span className="text-[10px] uppercase tracking-wider text-white/75 truncate">
                                 {book.categoryName}
                               </span>
-                              <span className="text-xs font-bold leading-snug line-clamp-3">
+                              <span className="font-serif text-sm font-bold leading-snug line-clamp-3">
                                 {book.title}
                               </span>
-                              <span className="font-mono text-[9px] text-[#D9381E]">BOOKLY</span>
+                              <span className="text-[10px] text-white/75">BOOKLY</span>
                             </div>
                           )}
                         </div>
-                      </div>
 
-                      <div className="p-3 space-y-2">
-                        <h2 className="text-xs sm:text-sm font-bold text-[#111111] leading-snug line-clamp-1 group-hover:text-[#D9381E] transition-colors">
-                          {book.title}
-                        </h2>
-                        <div className="pt-2 border-t border-[#D4D1C7] flex items-center justify-between font-mono text-xs">
-                          <span className="font-bold text-[#111111] tabular-nums">
+                        <div className="pt-2.5 space-y-0.5">
+                          <p className="text-xs font-semibold text-[#1F2937] group-hover:text-[#B63A2E] line-clamp-1 transition-colors">
+                            {book.title}
+                          </p>
+                          <p className="text-xs font-bold text-[#B63A2E] tabular-nums">
                             {formatPriceVnd(book.price)}
-                          </span>
-                          <span className="text-[#D9381E] font-bold">&rarr;</span>
+                          </p>
                         </div>
-                      </div>
-                    </a>
-                  )
-                })}
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-[#D4D1C7] flex items-center justify-between font-mono text-[11px] text-[#555550]">
-              <span>DỮ LIỆU THẬT TỪ CƠ SỞ DỮ LIỆU</span>
-              <span>2:3</span>
+                      </a>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
+
+          {/* Slide Dots */}
+          {slideCount > 1 && (
+            <div className="relative mt-6 flex items-center justify-center gap-2">
+              {Array.from({ length: slideCount }).map((_, idx) => {
+                const isActive = idx === safeSlideIndex
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={`Chuyển đến banner ${idx + 1}`}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={`h-1.5 rounded-none transition-all cursor-pointer ${
+                      isActive ? 'w-8 bg-[#B63A2E]' : 'w-3 bg-[#D6C5B2] hover:bg-[#B63A2E]/60'
+                    }`}
+                  />
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
     </section>

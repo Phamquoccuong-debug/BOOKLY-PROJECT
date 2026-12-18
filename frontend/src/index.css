@@ -4,19 +4,50 @@
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Lora", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-brand: #B63A2E;
+  --color-brand-hover: #9E2E24;
+  --color-brand-active: #82231C;
+  --color-brand-soft: #FDF3F1;
+  --color-cream: #FAF5EE;
+  --color-cream-deep: #F4ECE1;
+  --color-surface: #F7F5F2;
+  --color-border-warm: #E5DDD2;
+  --color-ink: #1F2937;
+  --color-ink-muted: #4B5563;
 }
 
 @layer base {
   html {
-    background-color: #F8F8F5;
-    color: #111111;
+    background-color: #FFFFFF;
+    color: #1F2937;
     font-family: var(--font-sans);
   }
 
   body {
     margin: 0;
-    background-color: #F8F8F5;
-    color: #111111;
+    background-color: #FFFFFF;
+    color: #1F2937;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #B63A2E;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
