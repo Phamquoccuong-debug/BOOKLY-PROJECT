@@ -305,10 +305,19 @@ export function getPaymentMethodLabel(method: PaymentMethod): string {
   return method === 'VNPAY' ? 'VNPAY (Sandbox)' : 'Thanh toán khi nhận hàng (COD)'
 }
 
+export function parseUtcIsoDate(isoString: string | null | undefined): Date | null {
+  if (!isoString) return null
+  const trimmed = isoString.trim()
+  if (!trimmed) return null
+  const hasTimeZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+  const normalized = hasTimeZone ? trimmed : `${trimmed}Z`
+  const date = new Date(normalized)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 export function formatDateTimeVi(isoString: string | null | undefined): string {
-  if (!isoString) return '—'
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
+  const date = parseUtcIsoDate(isoString)
+  if (!date) return '—'
   return new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit',
     month: '2-digit',

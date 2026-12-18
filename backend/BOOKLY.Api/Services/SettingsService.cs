@@ -54,7 +54,9 @@ public class SettingsService : ISettingsService
             Key = setting.Key,
             ShippingFee = shippingFee,
             Description = setting.Description,
-            UpdatedAt = setting.UpdatedAt
+            UpdatedAt = setting.UpdatedAt.Kind == DateTimeKind.Utc
+                ? setting.UpdatedAt
+                : DateTime.SpecifyKind(setting.UpdatedAt, DateTimeKind.Utc)
         };
     }
 

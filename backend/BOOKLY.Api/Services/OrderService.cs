@@ -1340,9 +1340,9 @@ public partial class OrderService : IOrderService
             DiscountAmount = r.DiscountAmount,
             TotalAmount = r.TotalAmount,
             RequiresReview = r.RequiresReview,
-            ExpiresAt = r.ExpiresAt,
-            PaidAt = r.PaidAt,
-            CreatedAt = r.CreatedAt
+            ExpiresAt = AsUtc(r.ExpiresAt),
+            PaidAt = AsUtc(r.PaidAt),
+            CreatedAt = AsUtc(r.CreatedAt)
         }).ToList();
 
         return new PagedResultDto<OrderSummaryDto>
@@ -1544,10 +1544,10 @@ public partial class OrderService : IOrderService
             TotalAmount = order.TotalAmount,
             OrderStatus = OrderStatusToString(order.OrderStatus),
             PaymentStatus = PaymentStatusToString(order.PaymentStatus),
-            ExpiresAt = order.ExpiresAt,
-            PaidAt = order.PaidAt,
-            CreatedAt = order.CreatedAt,
-            UpdatedAt = order.UpdatedAt,
+            ExpiresAt = AsUtc(order.ExpiresAt),
+            PaidAt = AsUtc(order.PaidAt),
+            CreatedAt = AsUtc(order.CreatedAt),
+            UpdatedAt = AsUtc(order.UpdatedAt),
             Items = order.OrderItems
                 .OrderBy(i => i.BookId)
                 .Select(i => new OrderItemDto
@@ -1567,12 +1567,18 @@ public partial class OrderService : IOrderService
                 Amount = payment.Amount,
                 Status = PaymentStatusToString(payment.Status),
                 RequiresReview = payment.RequiresReview,
-                PaidAt = payment.PaidAt,
+                PaidAt = AsUtc(payment.PaidAt),
                 TxnRef = payment.Method == PaymentMethod.Vnpay ? transaction?.TxnRef : null,
-                ExpiredAt = payment.Method == PaymentMethod.Vnpay ? transaction?.ExpiredAt : null
+                ExpiredAt = payment.Method == PaymentMethod.Vnpay ? AsUtc(transaction?.ExpiredAt) : null
             }
         };
     }
+
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? AsUtc(DateTime? value) =>
+        value.HasValue ? AsUtc(value.Value) : null;
 
     private static string OrderStatusToString(OrderStatus status) => status switch
     {

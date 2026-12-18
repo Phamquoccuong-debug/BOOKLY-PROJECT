@@ -136,7 +136,7 @@ function App() {
           className={`min-h-screen flex flex-col font-sans antialiased ${
             isAuthRoute
               ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
-              : 'bg-[#F8F8F5] text-[#111111] selection:bg-[#111111] selection:text-[#F8F8F5]'
+              : 'bg-white text-[#1F2937] selection:bg-[#B63A2E]/15 selection:text-[#1F2937]'
           }`}
         >
           {!isAuthRoute && <Header />}
