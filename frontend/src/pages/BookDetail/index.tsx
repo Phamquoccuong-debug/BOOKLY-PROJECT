@@ -1,453 +1,234 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
-import { formatPriceVnd, getPublicBookById } from '../../services/bookService'
+import {
+  formatPriceVnd,
+  getPublicBooks,
+  getPublicBookById,
+} from '../../services/bookService'
 import { MAX_CART_ITEM_QUANTITY } from '../../types/cart'
-import type { BookDetail } from '../../types/book'
-
-interface BookDetailProps {
-  bookId: string
-}
-
-export function BookDetailPage({ bookId }: BookDetailProps) {
-  const { user, status: authStatus } = useAuth()
+import type { BookDetail, BookListItem } from '../../types/book'
+import { BookCard } from '../Books/components/BookCard'
+export function BookDetailPage({ bookId }: { bookId: string }) {
+  const { user, status } = useAuth()
   const { addToCart, pendingBookIds } = useCart()
-
-  const numericId = Number(bookId)
-  const isValidNumericId = Number.isInteger(numericId) && numericId > 0
-
   const [book, setBook] = useState<BookDetail | null>(null)
-  const [loading, setLoading] = useState<boolean>(isValidNumericId)
-  const [notFound, setNotFound] = useState<boolean>(!isValidNumericId)
-  const [error, setError] = useState<string | null>(null)
-  const [addQuantity, setAddQuantity] = useState<number>(1)
-  const [cartFeedback, setCartFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
-
-  const loadBook = useCallback(async () => {
-    if (!isValidNumericId) {
-      setNotFound(true)
-      setLoading(false)
-      setBook(null)
-      return
-    }
-
-    setLoading(true)
-    setNotFound(false)
-    setError(null)
-
-    const res = await getPublicBookById(numericId)
-    if (res.ok) {
-      setBook(res.data)
-    } else if (res.code === 'not_found') {
-      setNotFound(true)
-      setBook(null)
-    } else {
-      setError(res.message)
-      setBook(null)
-    }
-    setLoading(false)
-  }, [isValidNumericId, numericId])
-
+  const [related, setRelated] = useState<BookListItem[]>([])
+  const [qty, setQty] = useState(1)
+  const [tab, setTab] = useState('desc')
+  const [msg, setMsg] = useState('')
+  const [loading, setLoading] = useState(true)
+  const customer = status === 'authenticated' && user?.role === 'Customer'
+  const staff = status === 'authenticated' && !customer
   useEffect(() => {
-    let isMounted = true
-
-    async function init() {
-      if (!isValidNumericId) {
-        if (!isMounted) return
-        setNotFound(true)
-        setLoading(false)
-        setBook(null)
-        return
-      }
-
-      setLoading(true)
-      setNotFound(false)
-      setError(null)
-
-      const res = await getPublicBookById(numericId)
-      if (!isMounted) return
-
-      if (res.ok) {
-        setBook(res.data)
-      } else if (res.code === 'not_found') {
-        setNotFound(true)
-        setBook(null)
-      } else {
-        setError(res.message)
-        setBook(null)
-      }
+    setLoading(true)
+    setBook(null)
+    setQty(1)
+    void getPublicBookById(Number(bookId)).then((r) => {
+      if (r.ok) {
+        setBook(r.data)
+        void getPublicBooks({
+          categoryId: r.data.categoryId,
+          page: 1,
+          pageSize: 12,
+        }).then((b) => {
+          if (b.ok)
+            setRelated(
+              b.data.items.filter((x) => x.id !== Number(bookId)).slice(0, 5),
+            )
+        })
+      } else setMsg(r.message)
       setLoading(false)
-    }
-
-    void init()
-    return () => {
-      isMounted = false
-    }
-  }, [isValidNumericId, numericId])
-
-  if (loading) {
+    })
+  }, [bookId])
+  if (loading)
+    return <main className="bk-wrap bk-section">Đang tải thông tin sách…</main>
+  if (!book)
     return (
-      <main className="flex-1 w-full bg-[#F8F8F5] py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 animate-pulse">
-            <div className="lg:col-span-5">
-              <div className="w-full max-w-md aspect-[2/3] bg-[#E6E4DC]" />
-            </div>
-            <div className="lg:col-span-7 space-y-5 py-2">
-              <div className="h-4 w-32 bg-[#ECEAE3]" />
-              <div className="h-10 w-3/4 bg-[#E6E4DC]" />
-              <div className="h-5 w-1/2 bg-[#ECEAE3]" />
-              <div className="h-14 w-1/3 bg-[#E6E4DC]" />
-              <div className="h-28 w-full bg-[#ECEAE3]" />
-            </div>
-          </div>
-        </div>
+      <main className="bk-wrap bk-section">
+        <h1>Không tìm thấy sách</h1>
+        <p>{msg}</p>
+        <a className="bk-primary" href="#/books">
+          Về danh mục
+        </a>
       </main>
     )
-  }
-
-  if (error) {
-    return (
-      <main className="flex-1 w-full bg-[#F8F8F5] py-16">
-        <div className="max-w-xl mx-auto px-4">
-          <div
-            role="alert"
-            className="border-[1.5px] border-[#D9381E] bg-white p-8 space-y-5"
-          >
-            <p className="font-mono text-xs uppercase tracking-widest text-[#D9381E]">LỖI TẢI DỮ LIỆU</p>
-            <h1 className="text-2xl font-black uppercase text-[#111111]">
-              Không thể tải thông tin sách
-            </h1>
-            <p className="text-sm text-[#555550]">{error}</p>
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => void loadBook()}
-                className="px-5 py-2.5 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-              >
-                Thử lại
-              </button>
-              <a
-                href="#/books"
-                className="px-5 py-2.5 border border-[#111111] bg-white text-[#111111] font-mono text-xs font-bold uppercase tracking-wider hover:bg-[#111111] hover:text-white transition-colors"
-              >
-                Quay lại mục lục
-              </a>
-            </div>
-          </div>
-        </div>
-      </main>
-    )
-  }
-
-  if (notFound || !book) {
-    return (
-      <main className="flex-1 w-full bg-[#F8F8F5] py-16 sm:py-24">
-        <div className="max-w-2xl mx-auto px-4">
-          <div className="border-[1.5px] border-[#111111] bg-white p-8 sm:p-12 space-y-6">
-            <p className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#D9381E]">
-              404 / KHÔNG TÌM THẤY ĐẦU SÁCH
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-black uppercase text-[#111111] tracking-tight">
-              Đầu sách không tồn tại.
-            </h1>
-            <p className="text-sm text-[#555550] leading-relaxed">
-              Mã sách{' '}
-              <span className="font-mono text-xs px-2 py-0.5 bg-[#F0EFEA] border border-[#D4D1C7] font-bold text-[#111111]">
-                {bookId}
-              </span>{' '}
-              không tồn tại hoặc hiện không còn mở bán công khai.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <a
-                href="#/books"
-                className="px-6 py-3 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
-              >
-                Về mục lục sách
-              </a>
-              <a
-                href="#/discover"
-                className="px-6 py-3 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
-              >
-                Trang chủ
-              </a>
-            </div>
-          </div>
-        </div>
-      </main>
-    )
-  }
-
-  const authorsDisplay =
-    book.authors.length > 0
-      ? book.authors.map((a) => a.name).join(', ')
-      : 'Đang cập nhật tác giả'
-  const isOutOfStock = book.availableStock <= 0
-  const isStaffOrAdmin =
-    authStatus === 'authenticated' && (user?.role === 'Staff' || user?.role === 'Admin')
-  const isCustomer = authStatus === 'authenticated' && user?.role === 'Customer'
-  const isAdding = pendingBookIds.includes(book.id)
-  const maxSelectableQty = Math.max(1, Math.min(book.availableStock, MAX_CART_ITEM_QUANTITY))
-  const categoryHref = `#/books?category=${encodeURIComponent(book.categorySlug)}`
-
-  const handleAddToCart = async () => {
-    if (isOutOfStock || isAdding || isStaffOrAdmin) return
-    setCartFeedback(null)
-
-    if (!isCustomer) {
-      const returnHash = `#/books/${book.id}`
-      window.location.hash = `#/login?redirect=${encodeURIComponent(returnHash)}`
+  const path = '#/books/' + book.id
+  async function add(buy: boolean) {
+    if (!book) return
+    if (!customer) {
+      location.hash = '#/login?redirect=' + encodeURIComponent(path)
       return
     }
-
-    const safeQty = Math.min(Math.max(1, Math.trunc(addQuantity)), maxSelectableQty)
-    const result = await addToCart(book.id, safeQty)
-    if (result.ok) {
-      setCartFeedback({
-        type: 'success',
-        message: `Đã thêm ${safeQty} cuốn "${book.title}" vào giỏ hàng.`,
-      })
-    } else {
-      setCartFeedback({
-        type: 'error',
-        message: result.message || 'Không thể thêm sách vào giỏ hàng.',
-      })
-    }
+    const r = await addToCart(book.id, qty)
+    setMsg(r.ok ? 'Đã thêm vào giỏ hàng' : r.message || 'Không thể thêm')
+    if (r.ok && buy) location.hash = '#/cart'
   }
-
   return (
-    <main className="flex-1 w-full bg-[#F8F8F5] py-10 sm:py-14">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Breadcrumb */}
-        <nav
-          aria-label="Breadcrumb"
-          className="pb-4 border-b border-[#D4D1C7] flex items-center gap-2 font-mono text-xs text-[#555550] uppercase flex-wrap"
-        >
-          <a href="#/discover" className="hover:text-[#D9381E] transition-colors">
-            Trang chủ
-          </a>
-          <span aria-hidden="true">/</span>
-          <a href="#/books" className="hover:text-[#D9381E] transition-colors">
-            Mục lục
-          </a>
-          <span aria-hidden="true">/</span>
-          <a href={categoryHref} className="hover:text-[#D9381E] transition-colors">
-            {book.categoryName}
-          </a>
-          <span aria-hidden="true">/</span>
-          <span className="text-[#111111] font-bold truncate max-w-xs sm:max-w-md">
-            #{String(book.id).padStart(3, '0')}
-          </span>
-        </nav>
-
-        {/* Main 12-Col Swiss Split */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 border-[1.5px] border-[#111111] bg-white">
-          {/* Left: Framed Cover */}
-          <div className="lg:col-span-5 bg-[#F0EFEA] p-6 sm:p-10 lg:border-r-[1.5px] lg:border-[#111111] flex flex-col justify-between gap-6">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider">
-              <span className="text-[#555550]">MÃ #{String(book.id).padStart(4, '0')}</span>
-              <span className={isOutOfStock ? 'text-[#D9381E] font-bold' : 'text-[#111111] font-bold'}>
-                {isOutOfStock ? 'HẾT HÀNG' : `CÒN ${book.availableStock} CUỐN`}
-              </span>
-            </div>
-
-            <div className="w-full max-w-sm mx-auto aspect-[2/3] border border-[#111111] bg-[#1B1B1A] overflow-hidden">
-              {book.coverImageUrl ? (
-                <img
-                  src={book.coverImageUrl}
-                  alt={book.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full p-6 flex flex-col justify-between bg-[#1B1B1A] text-[#F8F8F5]">
-                  <span className="font-mono text-xs uppercase tracking-widest text-white/60">
-                    {book.categoryName}
-                  </span>
-                  <div className="space-y-3 my-auto">
-                    <div className="w-10 h-0.5 bg-[#D9381E]" />
-                    <h2 className="text-xl font-bold leading-snug">{book.title}</h2>
-                    <p className="text-xs text-white/70">{authorsDisplay}</p>
-                  </div>
-                  <div className="pt-3 border-t border-white/15 flex items-center justify-between font-mono text-[10px] text-white/55">
-                    <span>{book.isbn ? `ISBN ${book.isbn}` : 'BOOKLY'}</span>
-                    <span>2:3</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-[#D4D1C7] flex items-center justify-between font-mono text-[11px] text-[#555550]">
-              <span>{book.publisherName || 'BOOKLY'}</span>
-              <span>{book.publicationYear ?? '—'}</span>
+    <main className="bk-detail bk-wrap">
+      <div className="bk-breadcrumb">
+        <a href="#/">Trang chủ</a> /{' '}
+        <a href={'#/books?category=' + book.categorySlug}>
+          {book.categoryName}
+        </a>{' '}
+        / {book.title}
+      </div>
+      <div className="bk-detail-top">
+        <div className="bk-detail-cover">
+          {book.coverImageUrl ? (
+            <img src={book.coverImageUrl} alt={book.title} />
+          ) : (
+            book.title
+          )}
+        </div>
+        <div className="bk-detail-info">
+          <h1>{book.title}</h1>
+          <p>{book.authors.map((x) => x.name).join(', ') || 'Đang cập nhật'}</p>
+          <div className="bk-rating">
+            <img src="/figma/0480ab6fa83b2fa5.svg" alt="" />
+            Chưa có đánh giá
+          </div>
+          <div className="bk-detail-price">
+            <strong>{formatPriceVnd(book.price)}</strong>
+          </div>
+          <p
+            className={book.availableStock > 0 ? 'bk-in-stock' : 'bk-out-stock'}
+          >
+            ●{' '}
+            {book.availableStock > 0
+              ? 'Còn hàng (' + book.availableStock + ')'
+              : 'Hết hàng'}
+          </p>
+          <div className="bk-qty">
+            <span>Số lượng</span>
+            <div>
+              <button
+                aria-label="Giảm số lượng"
+                onClick={() => setQty(Math.max(1, qty - 1))}
+                disabled={qty <= 1}
+              >
+                −
+              </button>
+              <span>{qty}</span>
+              <button
+                aria-label="Tăng số lượng"
+                onClick={() =>
+                  setQty(
+                    Math.min(
+                      book.availableStock,
+                      MAX_CART_ITEM_QUANTITY,
+                      qty + 1,
+                    ),
+                  )
+                }
+                disabled={
+                  qty >= Math.min(book.availableStock, MAX_CART_ITEM_QUANTITY)
+                }
+              >
+                +
+              </button>
             </div>
           </div>
-
-          {/* Right: Information & Purchase */}
-          <div className="lg:col-span-7 p-6 sm:p-10 space-y-7 border-t-[1.5px] lg:border-t-0 border-[#111111]">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <a
-                href={categoryHref}
-                className="font-mono text-xs font-bold uppercase tracking-widest text-[#111111] border-b border-[#111111] hover:text-[#D9381E] hover:border-[#D9381E] transition-colors"
+          {!staff && (
+            <div className="bk-detail-actions">
+              <button
+                className="bk-outline"
+                disabled={
+                  book.availableStock <= 0 || pendingBookIds.includes(book.id)
+                }
+                onClick={() => void add(false)}
               >
-                {book.categoryName}
-              </a>
-              <span
-                className={`font-mono text-xs font-bold uppercase px-2.5 py-1 border ${
-                  isOutOfStock
-                    ? 'border-[#D9381E] text-[#D9381E]'
-                    : 'border-[#111111] text-[#111111]'
-                }`}
+                Thêm vào giỏ
+              </button>
+              <button
+                className="bk-primary"
+                disabled={
+                  book.availableStock <= 0 || pendingBookIds.includes(book.id)
+                }
+                onClick={() => void add(true)}
               >
-                {isOutOfStock ? 'Tạm hết hàng' : `Còn ${book.availableStock} cuốn trong kho`}
-              </span>
+                Mua ngay
+              </button>
+              <button
+                className="bk-heart-inline"
+                type="button"
+                disabled
+                title="Chưa có API lưu sách yêu thích"
+                aria-label="Yêu thích (chưa hỗ trợ)"
+              >
+                ♡
+              </button>
             </div>
-
-            <div className="space-y-2">
-              <h1 className="text-3xl sm:text-4xl font-black text-[#111111] tracking-tight leading-tight">
-                {book.title}
-              </h1>
-              <p className="text-sm sm:text-base text-[#555550]">
-                Tác giả: <span className="font-bold text-[#111111]">{authorsDisplay}</span>
-              </p>
-            </div>
-
-            <div className="py-4 border-y-[1.5px] border-[#111111] flex items-baseline justify-between gap-4">
-              <span className="font-mono text-xs uppercase tracking-wider text-[#555550]">Giá bán</span>
-              <span className="font-mono text-3xl sm:text-4xl font-bold text-[#111111] tabular-nums">
-                {formatPriceVnd(book.price)}
-              </span>
-            </div>
-
-            {/* Metadata Grid */}
-            <dl className="grid grid-cols-2 sm:grid-cols-4 border-t border-l border-[#D4D1C7]">
-              <div className="p-3.5 border-r border-b border-[#D4D1C7]">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#555550]">ISBN</dt>
-                <dd className="font-mono text-xs font-bold text-[#111111] mt-1 break-all">
-                  {book.isbn || '—'}
-                </dd>
-              </div>
-              <div className="p-3.5 border-r border-b border-[#D4D1C7]">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#555550]">Nhà xuất bản</dt>
-                <dd className="text-xs font-bold text-[#111111] mt-1">{book.publisherName || '—'}</dd>
-              </div>
-              <div className="p-3.5 border-r border-b border-[#D4D1C7]">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#555550]">Năm XB</dt>
-                <dd className="font-mono text-xs font-bold text-[#111111] mt-1">
-                  {book.publicationYear ?? '—'}
-                </dd>
-              </div>
-              <div className="p-3.5 border-r border-b border-[#D4D1C7]">
-                <dt className="font-mono text-[10px] uppercase tracking-wider text-[#555550]">Số trang</dt>
-                <dd className="font-mono text-xs font-bold text-[#111111] mt-1">
-                  {book.pages ? `${book.pages} trang` : '—'}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Description */}
-            <div className="space-y-2.5">
-              <h2 className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-[#555550]">
-                Giới thiệu tác phẩm
-              </h2>
-              <p className="text-sm text-[#333330] leading-relaxed bg-[#F8F8F5] p-4 border border-[#D4D1C7]">
-                {book.description || 'Chưa có mô tả chi tiết cho đầu sách này.'}
-              </p>
-            </div>
-
-            {/* Add to Cart Actions */}
-            {!isStaffOrAdmin && (
-              <div className="space-y-3 pt-1">
-                <div className="flex flex-wrap items-stretch gap-3">
-                  {isCustomer && !isOutOfStock && (
-                    <div className="inline-flex items-center border-[1.5px] border-[#111111] bg-white">
-                      <button
-                        type="button"
-                        onClick={() => setAddQuantity((q) => Math.max(1, q - 1))}
-                        disabled={addQuantity <= 1 || isAdding}
-                        aria-label="Giảm số lượng"
-                        className="w-10 h-11 flex items-center justify-center text-[#111111] hover:bg-[#F0EFEA] disabled:opacity-30 cursor-pointer font-mono font-bold text-base"
-                      >
-                        −
-                      </button>
-                      <input
-                        id="detail-quantity"
-                        name="quantity"
-                        type="number"
-                        min={1}
-                        max={maxSelectableQty}
-                        value={addQuantity}
-                        onChange={(e) => {
-                          const val = Number(e.target.value)
-                          if (Number.isInteger(val) && val >= 1) {
-                            setAddQuantity(Math.min(val, maxSelectableQty))
-                          }
-                        }}
-                        disabled={isAdding}
-                        aria-label="Số lượng muốn mua"
-                        className="w-14 h-11 text-center font-mono text-sm font-bold text-[#111111] border-x border-[#D4D1C7] focus:outline-hidden"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setAddQuantity((q) => Math.min(maxSelectableQty, q + 1))}
-                        disabled={addQuantity >= maxSelectableQty || isAdding}
-                        aria-label="Tăng số lượng"
-                        className="w-10 h-11 flex items-center justify-center text-[#111111] hover:bg-[#F0EFEA] disabled:opacity-30 cursor-pointer font-mono font-bold text-base"
-                      >
-                        +
-                      </button>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => void handleAddToCart()}
-                    disabled={isOutOfStock || isAdding}
-                    className="px-7 py-3 bg-[#D9381E] hover:bg-[#111111] text-white font-mono text-xs font-bold uppercase tracking-[0.14em] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {isAdding
-                      ? 'Đang thêm...'
-                      : isOutOfStock
-                        ? 'Tạm hết hàng'
-                        : 'Thêm vào giỏ hàng'}
-                  </button>
-
-                  {isCustomer && (
-                    <a
-                      href="#/cart"
-                      className="inline-flex items-center px-5 py-3 border-[1.5px] border-[#111111] bg-white hover:bg-[#111111] hover:text-white text-[#111111] font-mono text-xs font-bold uppercase tracking-wider transition-colors"
-                    >
-                      Xem giỏ hàng
-                    </a>
-                  )}
-                </div>
-
-                {cartFeedback && (
-                  <div
-                    role="status"
-                    className={`border px-4 py-2.5 text-xs font-medium ${
-                      cartFeedback.type === 'success'
-                        ? 'bg-[#EEF5F1] border-[#1F4E3D] text-[#1F4E3D]'
-                        : 'bg-[#FDF4F3] border-[#D9381E] text-[#D9381E]'
-                    }`}
-                  >
-                    {cartFeedback.message}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Back Links */}
-            <div className="pt-4 border-t border-[#D4D1C7] flex flex-wrap items-center gap-6 font-mono text-xs font-bold uppercase tracking-wider">
-              <a href="#/books" className="text-[#111111] hover:text-[#D9381E] transition-colors">
-                &larr; Quay lại mục lục
-              </a>
-              <a href={categoryHref} className="text-[#555550] hover:text-[#111111] transition-colors">
-                Sách cùng thể loại &rarr;
-              </a>
-            </div>
+          )}
+          <div className="bk-delivery">
+            🚚 Phí vận chuyển được tính khi đặt hàng
           </div>
+          {msg && (
+            <p role="status" className="bk-notice">
+              {msg}
+            </p>
+          )}
         </div>
       </div>
+      <div className="bk-tabs detail-tabs">
+        {[
+          ['desc', 'Mô tả'],
+          ['info', 'Thông tin chi tiết'],
+          ['reviews', 'Đánh giá'],
+        ].map(([k, label]) => (
+          <button
+            className={tab === k ? 'active' : ''}
+            key={k}
+            onClick={() => {
+              setTab(k)
+              document
+                .getElementById('detail-' + k)
+                ?.scrollIntoView({ behavior: 'smooth' })
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <section id="detail-desc">
+        <p>{book.description || 'Đang cập nhật mô tả sách.'}</p>
+      </section>
+      <section id="detail-info">
+        <h2>Thông tin chi tiết</h2>
+        <table className="bk-detail-table">
+          <tbody>
+            {[
+              ['Tác giả', book.authors.map((x) => x.name).join(', ')],
+              ['ISBN', book.isbn],
+              ['Nhà xuất bản', book.publisherName],
+              ['Năm xuất bản', book.publicationYear],
+              ['Số trang', book.pages],
+            ].map(([k, v]) => (
+              <tr key={k}>
+                <th>{k}</th>
+                <td>{v || 'Đang cập nhật'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section id="detail-reviews">
+        <h2>Đánh giá</h2>
+        <div className="bk-panel">
+          Chưa có đánh giá được ghi nhận. Số liệu đánh giá trong thiết kế Figma
+          là minh họa.
+        </div>
+      </section>
+      <section>
+        <div className="bk-section-title">
+          <h2>Sách liên quan</h2>
+        </div>
+        <div className="bk-grid">
+          {related.map((b) => (
+            <BookCard book={b} key={b.id} />
+          ))}
+        </div>
+      </section>
     </main>
   )
 }
