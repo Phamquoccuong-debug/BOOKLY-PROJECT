@@ -28,9 +28,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
+    public DbSet<ShippingAddress> ShippingAddresses => Set<ShippingAddress>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<BookReview> BookReviews => Set<BookReview>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        StorefrontModelConfiguration.Configure(builder);
 
         // ── Identity Tables Mapping (Custom names in BookstoreDB) ───────────
         builder.Entity<ApplicationUser>(entity =>
