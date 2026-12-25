@@ -157,7 +157,9 @@ export function Header() {
             <span>Giỏ hàng</span>
             {totalQuantity > 0 && <b>{totalQuantity}</b>}
           </a>
-          <a href={logged ? (admin ? '#/admin/books' : '#/orders') : '#/login'}>
+          <a
+            href={logged ? (admin ? '#/admin/books' : '#/account') : '#/login'}
+          >
             <img src={a + 'bb705632e8d81697.svg'} alt="" />
             <span>{logged ? user?.fullName : 'Đăng nhập'}</span>
           </a>

@@ -6,7 +6,7 @@ import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
 import { CartPage } from './pages/Cart'
 import { CheckoutPage } from './pages/Checkout'
-import { MyOrdersPage } from './pages/Orders'
+import { AccountPage } from './pages/Account'
 import { OrderDetailPage } from './pages/OrderDetail'
 import { CartProvider } from './context/CartContext'
 import { AuthProvider } from './context/AuthContext'
@@ -23,6 +23,8 @@ type AppRoute =
   | { name: 'reading' }
   | { name: 'offers' }
   | { name: 'favorites' }
+  | { name: 'account' }
+  | { name: 'addresses' }
   | {
       name: 'books'
       categorySlug?: string
@@ -47,6 +49,8 @@ function parseHashRoute(hashString: string): AppRoute {
   if (hash === '#/reading') return { name: 'reading' }
   if (hash === '#/offers') return { name: 'offers' }
   if (hash === '#/favorites') return { name: 'favorites' }
+  if (hash === '#/account') return { name: 'account' }
+  if (hash === '#/addresses') return { name: 'addresses' }
 
   if (hash === '#admin/categories' || hash === '#/admin/categories') {
     return { name: 'admin-categories' }
@@ -178,24 +182,17 @@ function App() {
           ) : currentRoute.name === 'reading' ? (
             <ReadingPage />
           ) : currentRoute.name === 'favorites' ? (
-            <main className="bk-wrap bk-section">
-              <h1>Sách yêu thích</h1>
-              <div className="bk-panel">
-                <p>
-                  Chức năng lưu và đồng bộ sách yêu thích chưa được backend hỗ
-                  trợ.
-                </p>
-                <a href="#/books" className="bk-primary">
-                  Khám phá sách
-                </a>
-              </div>
-            </main>
+            <AccountPage key="favorites" section="favorites" />
+          ) : currentRoute.name === 'account' ? (
+            <AccountPage key="profile" section="profile" />
+          ) : currentRoute.name === 'addresses' ? (
+            <AccountPage key="addresses" section="addresses" />
           ) : currentRoute.name === 'cart' ? (
             <CartPage />
           ) : currentRoute.name === 'checkout' ? (
             <CheckoutPage />
           ) : currentRoute.name === 'orders' ? (
-            <MyOrdersPage />
+            <AccountPage key="orders" section="orders" />
           ) : currentRoute.name === 'order-detail' ? (
             <OrderDetailPage orderId={currentRoute.orderId} />
           ) : currentRoute.name === 'login' ? (
