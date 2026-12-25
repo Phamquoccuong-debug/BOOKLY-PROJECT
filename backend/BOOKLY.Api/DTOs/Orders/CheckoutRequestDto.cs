@@ -36,4 +36,7 @@ public class CheckoutRequestDto
     [Required(ErrorMessage = "Phương thức thanh toán là bắt buộc.")]
     [RegularExpression("^(COD|VNPAY)$", ErrorMessage = "Phương thức thanh toán chỉ chấp nhận COD hoặc VNPAY.")]
     public string PaymentMethod { get; set; } = string.Empty;
+
+    [StringLength(50)]
+    public string? PromotionCode { get; set; }
 }

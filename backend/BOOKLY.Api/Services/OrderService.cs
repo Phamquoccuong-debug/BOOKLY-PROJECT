@@ -194,7 +194,23 @@ public partial class OrderService : IOrderService
                         lineTotal));
                 }
 
-                const long discountAmount = 0L;
+                int? promotionId = null;
+                long discountAmount = 0L;
+                if (!string.IsNullOrWhiteSpace(dto.PromotionCode))
+                {
+                    var code = PromotionRules.NormalizeCode(dto.PromotionCode);
+                    var promotion = await _context.Promotions.AsNoTracking().SingleOrDefaultAsync(p => p.Code == code, cancellationToken);
+                    discountAmount = PromotionRules.Calculate(promotion, subtotal, now);
+                    // Atomically claim one use while the checkout transaction is open.
+                    var claimed = await _context.Promotions.Where(p => p.Id == promotion!.Id && p.Code == code &&
+                        p.IsActive && p.StartAt <= now && p.EndAt > now &&
+                        p.DiscountType == promotion.DiscountType && p.DiscountValue == promotion.DiscountValue &&
+                        p.MinOrderAmount == promotion.MinOrderAmount && p.UsedCount < int.MaxValue &&
+                        (!p.UsageLimit.HasValue || p.UsedCount < p.UsageLimit.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.UsedCount, p => p.UsedCount + 1), cancellationToken);
+                    if (claimed == 0) throw new OrderConflictException("Ưu đãi vừa thay đổi hoặc hết lượt dùng, vui lòng kiểm tra lại.");
+                    promotionId = promotion!.Id;
+                }
                 long totalAmount;
                 try
                 {
@@ -220,7 +236,7 @@ public partial class OrderService : IOrderService
                 {
                     OrderCode = GenerateOrderCode(now),
                     UserId = customerUserId,
-                    PromotionId = null,
+                    PromotionId = promotionId,
                     ReceiverName = receiverName,
                     ReceiverPhone = receiverPhone,
                     Province = province,
@@ -1203,6 +1219,16 @@ public partial class OrderService : IOrderService
         DateTime now,
         CancellationToken cancellationToken)
     {
+        // All callers have successfully transitioned the locked order to Cancelled.
+        // An unpaid cancellation/expiry releases one voucher use. Paid cancellations keep
+        // the usage reserved for the existing manual-refund flow.
+        var promotionId = await _context.Orders.AsNoTracking()
+            .Where(o => o.Id == orderId && o.OrderStatus == OrderStatus.Cancelled && o.PaymentStatus != PaymentStatus.Paid)
+            .Select(o => o.PromotionId).SingleOrDefaultAsync(cancellationToken);
+        if (promotionId.HasValue)
+            await _context.Promotions.Where(p => p.Id == promotionId.Value && p.UsedCount > 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.UsedCount, p => p.UsedCount - 1), cancellationToken);
+
         var items = await _context.OrderItems
             .AsNoTracking()
             .Where(oi => oi.OrderId == orderId)
