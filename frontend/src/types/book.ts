@@ -63,6 +63,9 @@ export interface BookListItem {
   categorySlug: string
   authors: string[]
   availableStock: number
+  reviewCount?: number
+  averageRating?: number | null
+  soldQuantity?: number
 }
 
 export interface BookDetail {
@@ -81,11 +84,19 @@ export interface BookDetail {
   publisherName: string | null
   authors: AuthorSummary[]
   availableStock: number
+  reviewCount?: number
+  averageRating?: number | null
+  soldQuantity?: number
   createdAt: string
   updatedAt: string
 }
 
-export type BookSortOption = 'newest' | 'title_asc' | 'price_asc' | 'price_desc'
+export type BookSortOption =
+  | 'newest'
+  | 'title_asc'
+  | 'price_asc'
+  | 'price_desc'
+  | 'best_selling'
 
 export interface BookQueryParams {
   search?: string
@@ -142,6 +153,9 @@ export interface BookManagement {
   quantityOnHand: number
   quantityReserved: number
   availableStock: number
+  reviewCount?: number
+  averageRating?: number | null
+  soldQuantity?: number
   createdAt: string
   updatedAt: string
 }

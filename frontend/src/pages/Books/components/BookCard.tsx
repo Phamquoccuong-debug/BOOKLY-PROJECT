@@ -48,7 +48,14 @@ export function BookCard({
       </div>
       <div className="bk-rating">
         <img src="/figma/0480ab6fa83b2fa5.svg" alt="" />
-        <span>Chưa có đánh giá</span>
+        <span>
+          {book.reviewCount && book.averageRating != null
+            ? book.averageRating.toFixed(1) +
+              ' · ' +
+              book.reviewCount +
+              ' đánh giá'
+            : 'Chưa có đánh giá'}
+        </span>
       </div>
       {staff ? (
         <a className="bk-outline" href={path}>

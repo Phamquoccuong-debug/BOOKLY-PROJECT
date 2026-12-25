@@ -109,6 +109,7 @@ export function ReadingPage() {
 }
 export function Home({ offers = false }: { offers?: boolean }) {
   const [books, setBooks] = useState<BookListItem[]>([]),
+    [best, setBest] = useState<BookListItem[]>([]),
     [cats, setCats] = useState<CategoryResponse[]>([]),
     [genre, setGenre] = useState('van-hoc'),
     [error, setError] = useState(''),
@@ -117,7 +118,9 @@ export function Home({ offers = false }: { offers?: boolean }) {
     void Promise.all([
       getPublicBooks({ page: 1, pageSize: 50, sort: 'newest' }),
       getActiveCategories(),
-    ]).then(([b, c]) => {
+      getPublicBooks({ page: 1, pageSize: 5, sort: 'best_selling' }),
+    ]).then(([b, c, sold]) => {
+      if (sold.ok) setBest(sold.data.items)
       if (b.ok) setBooks(b.data.items)
       else setError(b.message)
       if (c.ok)
@@ -253,7 +256,7 @@ export function Home({ offers = false }: { offers?: boolean }) {
       </section>
       {sale}
       {section('new-arrivals', 'Sách mới phát hành', books, '#/books?view=new')}
-      {section('best-sellers', 'Sách nổi bật', books, '#/books?view=best')}
+      {section('best-sellers', 'Sách bán chạy', best, '#/books?view=best')}
       <section className="bk-wrap bk-section">
         <div className="bk-section-title">
           <h2>Gợi ý theo thể loại</h2>

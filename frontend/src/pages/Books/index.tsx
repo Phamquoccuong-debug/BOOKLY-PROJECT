@@ -19,7 +19,9 @@ export function BooksPage({
     [books, setBooks] = useState<BookListItem[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
-    [sort, setSort] = useState<BookSortOption>('newest'),
+    [sort, setSort] = useState<BookSortOption>(
+      view === 'best' ? 'best_selling' : 'newest',
+    ),
     [price, setPrice] = useState<number[]>([]),
     [authors, setAuthors] = useState<string[]>([]),
     [authorSearch, setAuthorSearch] = useState(''),
@@ -106,7 +108,7 @@ export function BooksPage({
       : view === 'new'
         ? 'Sách mới'
         : view === 'best'
-          ? 'Sách nổi bật'
+          ? 'Sách bán chạy'
           : view === 'offers'
             ? 'Danh mục sách'
             : 'Tất cả sách'
@@ -243,11 +245,7 @@ export function BooksPage({
                 Tìm kiếm
               </button>
             </form>
-            {view === 'best' && (
-              <p className="bk-unsupported">
-                Chưa có dữ liệu xếp hạng bán chạy; hiển thị sách trong danh mục.
-              </p>
-            )}
+
             {!initialSearchQuery && view !== 'best' && (
               <div className="bk-catalog-banner">
                 <h1>{title}</h1>
@@ -276,6 +274,7 @@ export function BooksPage({
                   <option value="newest">Mặc định</option>
                   <option value="title_asc">Tên A–Z</option>
                   <option value="price_asc">Giá tăng dần</option>
+                  <option value="best_selling">Bán chạy</option>
                   <option value="price_desc">Giá giảm dần</option>
                 </select>
               </label>
