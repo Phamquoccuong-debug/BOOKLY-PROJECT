@@ -8,6 +8,9 @@ namespace BOOKLY.Api.DTOs.Orders;
 /// </summary>
 public class CheckoutRequestDto
 {
+    [MaxLength(200)]
+    public List<int>? SelectedBookIds { get; set; }
+
     [Required(ErrorMessage = "Tên người nhận là bắt buộc.")]
     [StringLength(150, MinimumLength = 1, ErrorMessage = "Tên người nhận không được vượt quá 150 ký tự.")]
     public string ReceiverName { get; set; } = string.Empty;
