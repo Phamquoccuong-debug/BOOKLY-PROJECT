@@ -14,7 +14,7 @@ public class BookQueryParams
 
     public string? CategorySlug { get; set; }
 
-    [RegularExpression("^(newest|title_asc|price_asc|price_desc)$", ErrorMessage = "Sort chỉ chấp nhận: newest, title_asc, price_asc, price_desc.")]
+    [RegularExpression("^(newest|title_asc|price_asc|price_desc|best_selling)$", ErrorMessage = "Sort chỉ chấp nhận: newest, title_asc, price_asc, price_desc, best_selling.")]
     public string? Sort { get; set; } = "newest";
 
     [Range(1, int.MaxValue, ErrorMessage = "Page phải lớn hơn hoặc bằng 1.")]
