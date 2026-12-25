@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Header } from './components/layout/Header'
 import { Footer } from './components/layout/Footer'
-import { Home } from './pages/Home'
+import { Home, ReadingPage } from './pages/Home'
 import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
 import { CartPage } from './pages/Cart'
@@ -20,7 +20,15 @@ import { AdminSettingsPage } from './pages/AdminSettings'
 
 type AppRoute =
   | { name: 'home' }
-  | { name: 'books'; categorySlug?: string; searchQuery?: string }
+  | { name: 'reading' }
+  | { name: 'offers' }
+  | { name: 'favorites' }
+  | {
+      name: 'books'
+      categorySlug?: string
+      searchQuery?: string
+      view?: string
+    }
   | { name: 'book-detail'; bookId: string }
   | { name: 'cart' }
   | { name: 'checkout' }
@@ -36,6 +44,9 @@ type AppRoute =
 
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
+  if (hash === '#/reading') return { name: 'reading' }
+  if (hash === '#/offers') return { name: 'offers' }
+  if (hash === '#/favorites') return { name: 'favorites' }
 
   if (hash === '#admin/categories' || hash === '#/admin/categories') {
     return { name: 'admin-categories' }
@@ -63,7 +74,10 @@ function parseHashRoute(hashString: string): AppRoute {
 
   const orderDetailMatch = hash.match(/^#\/?orders\/([^/?#]+)$/)
   if (orderDetailMatch && orderDetailMatch[1]) {
-    return { name: 'order-detail', orderId: decodeURIComponent(orderDetailMatch[1]) }
+    return {
+      name: 'order-detail',
+      orderId: decodeURIComponent(orderDetailMatch[1]),
+    }
   }
 
   if (hash === '#orders' || hash === '#/orders') {
@@ -86,7 +100,12 @@ function parseHashRoute(hashString: string): AppRoute {
       const searchParams = new URLSearchParams(hash.slice(queryIndex + 1))
       const category = searchParams.get('category')?.trim() || undefined
       const search = searchParams.get('search')?.trim() || undefined
-      return { name: 'books', categorySlug: category, searchQuery: search }
+      return {
+        name: 'books',
+        categorySlug: category,
+        searchQuery: search,
+        view: searchParams.get('view') || undefined,
+      }
     }
     return { name: 'books' }
   }
@@ -113,7 +132,7 @@ function parseHashRoute(hashString: string): AppRoute {
 
 function App() {
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
-    parseHashRoute(window.location.hash)
+    parseHashRoute(window.location.hash),
   )
 
   useEffect(() => {
@@ -127,13 +146,14 @@ function App() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
-  const isAuthRoute = currentRoute.name === 'login' || currentRoute.name === 'register'
+  const isAuthRoute =
+    currentRoute.name === 'login' || currentRoute.name === 'register'
 
   return (
     <AuthProvider>
       <CartProvider>
         <div
-          className={`min-h-screen flex flex-col font-sans antialiased ${
+          className={`min-h-screen flex flex-col font-sans antialiased ${!isAuthRoute && !currentRoute.name.startsWith('admin') ? 'bk-app' : ''} ${
             isAuthRoute
               ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
               : 'bg-white text-[#1F2937] selection:bg-[#B63A2E]/15 selection:text-[#1F2937]'
@@ -142,12 +162,34 @@ function App() {
           {!isAuthRoute && <Header />}
 
           {currentRoute.name === 'book-detail' ? (
-            <BookDetailPage bookId={currentRoute.bookId} />
+            <BookDetailPage
+              key={currentRoute.bookId}
+              bookId={currentRoute.bookId}
+            />
           ) : currentRoute.name === 'books' ? (
             <BooksPage
+              key={JSON.stringify(currentRoute)}
+              view={currentRoute.view}
               initialCategorySlug={currentRoute.categorySlug}
               initialSearchQuery={currentRoute.searchQuery}
             />
+          ) : currentRoute.name === 'offers' ? (
+            <Home offers />
+          ) : currentRoute.name === 'reading' ? (
+            <ReadingPage />
+          ) : currentRoute.name === 'favorites' ? (
+            <main className="bk-wrap bk-section">
+              <h1>Sách yêu thích</h1>
+              <div className="bk-panel">
+                <p>
+                  Chức năng lưu và đồng bộ sách yêu thích chưa được backend hỗ
+                  trợ.
+                </p>
+                <a href="#/books" className="bk-primary">
+                  Khám phá sách
+                </a>
+              </div>
+            </main>
           ) : currentRoute.name === 'cart' ? (
             <CartPage />
           ) : currentRoute.name === 'checkout' ? (
