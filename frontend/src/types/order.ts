@@ -34,6 +34,7 @@ export interface CheckoutRequestPayload {
   addressLine: string
   paymentMethod: PaymentMethod
   selectedBookIds?: number[]
+  promotionCode?: string
 }
 
 export interface OrderItemDto {
