@@ -1,3 +1,4 @@
+import { FavoriteButton } from '../../../components/ui/FavoriteButton'
 import { useState } from 'react'
 import { useAuth } from '../../../context/useAuth'
 import { useCart } from '../../../context/useCart'
@@ -36,17 +37,7 @@ export function BookCard({
             <div className="bk-cover-empty">{book.title}</div>
           )}
         </a>
-        {!staff && (
-          <button
-            type="button"
-            className="bk-heart"
-            disabled
-            title="Chưa có API lưu sách yêu thích"
-            aria-label="Yêu thích (chưa hỗ trợ)"
-          >
-            ♡
-          </button>
-        )}
+        {!staff && <FavoriteButton bookId={book.id} />}
       </div>
       <a className="bk-book-title" href={path}>
         {book.title}
