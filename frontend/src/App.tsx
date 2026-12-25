@@ -9,6 +9,8 @@ import { CheckoutPage } from './pages/Checkout'
 import { AccountPage } from './pages/Account'
 import { OrderDetailPage } from './pages/OrderDetail'
 import { CartProvider } from './context/CartContext'
+import { FavoritesProvider } from './context/FavoritesContext'
+import { FavoritesContent } from './pages/Account/FavoritesContent'
 import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
@@ -156,65 +158,69 @@ function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <div
-          className={`min-h-screen flex flex-col font-sans antialiased ${!isAuthRoute && !currentRoute.name.startsWith('admin') ? 'bk-app' : ''} ${
-            isAuthRoute
-              ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
-              : 'bg-white text-[#1F2937] selection:bg-[#B63A2E]/15 selection:text-[#1F2937]'
-          }`}
-        >
-          {!isAuthRoute && <Header />}
+        <FavoritesProvider>
+          <div
+            className={`min-h-screen flex flex-col font-sans antialiased ${!isAuthRoute && !currentRoute.name.startsWith('admin') ? 'bk-app' : ''} ${
+              isAuthRoute
+                ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
+                : 'bg-white text-[#1F2937] selection:bg-[#B63A2E]/15 selection:text-[#1F2937]'
+            }`}
+          >
+            {!isAuthRoute && <Header />}
 
-          {currentRoute.name === 'book-detail' ? (
-            <BookDetailPage
-              key={currentRoute.bookId}
-              bookId={currentRoute.bookId}
-            />
-          ) : currentRoute.name === 'books' ? (
-            <BooksPage
-              key={JSON.stringify(currentRoute)}
-              view={currentRoute.view}
-              initialCategorySlug={currentRoute.categorySlug}
-              initialSearchQuery={currentRoute.searchQuery}
-            />
-          ) : currentRoute.name === 'offers' ? (
-            <Home offers />
-          ) : currentRoute.name === 'reading' ? (
-            <ReadingPage />
-          ) : currentRoute.name === 'favorites' ? (
-            <AccountPage key="favorites" section="favorites" />
-          ) : currentRoute.name === 'account' ? (
-            <AccountPage key="profile" section="profile" />
-          ) : currentRoute.name === 'addresses' ? (
-            <AccountPage key="addresses" section="addresses" />
-          ) : currentRoute.name === 'cart' ? (
-            <CartPage />
-          ) : currentRoute.name === 'checkout' ? (
-            <CheckoutPage />
-          ) : currentRoute.name === 'orders' ? (
-            <AccountPage key="orders" section="orders" />
-          ) : currentRoute.name === 'order-detail' ? (
-            <OrderDetailPage orderId={currentRoute.orderId} />
-          ) : currentRoute.name === 'login' ? (
-            <LoginPage />
-          ) : currentRoute.name === 'register' ? (
-            <RegisterPage />
-          ) : currentRoute.name === 'admin-categories' ? (
-            <AdminCategoriesPage />
-          ) : currentRoute.name === 'admin-books' ? (
-            <AdminBooksPage />
-          ) : currentRoute.name === 'admin-inventory' ? (
-            <AdminInventoryPage />
-          ) : currentRoute.name === 'admin-orders' ? (
-            <AdminOrdersPage />
-          ) : currentRoute.name === 'admin-settings' ? (
-            <AdminSettingsPage />
-          ) : (
-            <Home />
-          )}
+            {currentRoute.name === 'book-detail' ? (
+              <BookDetailPage
+                key={currentRoute.bookId}
+                bookId={currentRoute.bookId}
+              />
+            ) : currentRoute.name === 'books' ? (
+              <BooksPage
+                key={JSON.stringify(currentRoute)}
+                view={currentRoute.view}
+                initialCategorySlug={currentRoute.categorySlug}
+                initialSearchQuery={currentRoute.searchQuery}
+              />
+            ) : currentRoute.name === 'offers' ? (
+              <Home offers />
+            ) : currentRoute.name === 'reading' ? (
+              <ReadingPage />
+            ) : currentRoute.name === 'favorites' ? (
+              <AccountPage key="favorites" section="favorites">
+                <FavoritesContent />
+              </AccountPage>
+            ) : currentRoute.name === 'account' ? (
+              <AccountPage key="profile" section="profile" />
+            ) : currentRoute.name === 'addresses' ? (
+              <AccountPage key="addresses" section="addresses" />
+            ) : currentRoute.name === 'cart' ? (
+              <CartPage />
+            ) : currentRoute.name === 'checkout' ? (
+              <CheckoutPage />
+            ) : currentRoute.name === 'orders' ? (
+              <AccountPage key="orders" section="orders" />
+            ) : currentRoute.name === 'order-detail' ? (
+              <OrderDetailPage orderId={currentRoute.orderId} />
+            ) : currentRoute.name === 'login' ? (
+              <LoginPage />
+            ) : currentRoute.name === 'register' ? (
+              <RegisterPage />
+            ) : currentRoute.name === 'admin-categories' ? (
+              <AdminCategoriesPage />
+            ) : currentRoute.name === 'admin-books' ? (
+              <AdminBooksPage />
+            ) : currentRoute.name === 'admin-inventory' ? (
+              <AdminInventoryPage />
+            ) : currentRoute.name === 'admin-orders' ? (
+              <AdminOrdersPage />
+            ) : currentRoute.name === 'admin-settings' ? (
+              <AdminSettingsPage />
+            ) : (
+              <Home />
+            )}
 
-          {!isAuthRoute && <Footer />}
-        </div>
+            {!isAuthRoute && <Footer />}
+          </div>
+        </FavoritesProvider>
       </CartProvider>
     </AuthProvider>
   )
