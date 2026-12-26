@@ -21,6 +21,9 @@ public class BookDetailDto
     public string? PublisherName { get; set; }
     public List<AuthorSummaryDto> Authors { get; set; } = new();
     public int AvailableStock { get; set; }
+    public int ReviewCount { get; set; }
+    public double? AverageRating { get; set; }
+    public long SoldQuantity { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

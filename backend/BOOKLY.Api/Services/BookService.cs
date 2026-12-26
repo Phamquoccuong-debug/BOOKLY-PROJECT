@@ -60,10 +60,14 @@ public class BookService : IBookService
                 b.BookAuthors.Any(ba => ba.Author.Name.Contains(term)));
         }
 
+        if (string.Equals(query.Sort, "best_selling", StringComparison.OrdinalIgnoreCase))
+            booksQuery = booksQuery.Where(b => b.OrderItems.Any(i => i.Order.OrderStatus == OrderStatus.Completed && i.Order.PaymentStatus == PaymentStatus.Paid));
+
         var totalCount = await booksQuery.CountAsync(cancellationToken);
 
         IOrderedQueryable<Book> sortedQuery = (query.Sort?.Trim().ToLowerInvariant()) switch
         {
+            "best_selling" => booksQuery.OrderByDescending(b => b.OrderItems.Where(i => i.Order.OrderStatus == OrderStatus.Completed && i.Order.PaymentStatus == PaymentStatus.Paid).Sum(i => (long?)i.Quantity) ?? 0L).ThenBy(b => b.Id),
             "title_asc" => booksQuery.OrderBy(b => b.Title).ThenBy(b => b.Id),
             "price_asc" => booksQuery.OrderBy(b => b.Price).ThenBy(b => b.Id),
             "price_desc" => booksQuery.OrderByDescending(b => b.Price).ThenBy(b => b.Id),
@@ -86,6 +90,9 @@ public class BookService : IBookService
                     .OrderBy(ba => ba.Author.Name)
                     .Select(ba => ba.Author.Name)
                     .ToList(),
+                ReviewCount = _context.BookReviews.Count(r => r.BookId == b.Id),
+                AverageRating = _context.BookReviews.Where(r => r.BookId == b.Id).Average(r => (double?)r.Rating),
+                SoldQuantity = b.OrderItems.Where(i => i.Order.OrderStatus == OrderStatus.Completed && i.Order.PaymentStatus == PaymentStatus.Paid).Sum(i => (long?)i.Quantity) ?? 0L,
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0
@@ -132,6 +139,9 @@ public class BookService : IBookService
                         Name = ba.Author.Name
                     })
                     .ToList(),
+                ReviewCount = _context.BookReviews.Count(r => r.BookId == b.Id),
+                AverageRating = _context.BookReviews.Where(r => r.BookId == b.Id).Average(r => (double?)r.Rating),
+                SoldQuantity = b.OrderItems.Where(i => i.Order.OrderStatus == OrderStatus.Completed && i.Order.PaymentStatus == PaymentStatus.Paid).Sum(i => (long?)i.Quantity) ?? 0L,
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0,

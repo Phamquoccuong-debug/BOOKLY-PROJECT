@@ -15,4 +15,7 @@ public class BookListItemDto
     public string CategorySlug { get; set; } = string.Empty;
     public List<string> Authors { get; set; } = new();
     public int AvailableStock { get; set; }
+    public int ReviewCount { get; set; }
+    public double? AverageRating { get; set; }
+    public long SoldQuantity { get; set; }
 }
