@@ -130,6 +130,9 @@ public partial class OrderService : IOrderService
                     throw new OrderValidationException("Giỏ hàng của bạn đang trống.");
                 }
 
+                var selectedIds = CartSelection.Validate(dto.SelectedBookIds, cartItems.Select(item => item.BookId));
+                if (selectedIds is not null) cartItems = cartItems.Where(item => selectedIds.Contains(item.BookId)).ToList();
+
                 // Step 4: Sort ascending by BookId to ensure deterministic Inventory lock order across concurrent checkouts.
                 var orderedCartItems = cartItems
                     .OrderBy(item => item.BookId)
@@ -324,9 +327,10 @@ public partial class OrderService : IOrderService
 
                 await _context.SaveChangesAsync(cancellationToken);
 
-                // Step 8: Clear CartItems and refresh Cart.UpdatedAt ONLY AFTER all reservations and logs succeed.
+                // Step 8: Remove only purchased cart items after all reservations and logs succeed.
+                var purchasedIds = preparedItems.Select(item => item.BookId).ToArray();
                 await _context.CartItems
-                    .Where(ci => ci.CartId == cartId.Value)
+                    .Where(ci => ci.CartId == cartId.Value && purchasedIds.Contains(ci.BookId))
                     .ExecuteDeleteAsync(cancellationToken);
 
                 var cartClearedAt = DateTime.UtcNow;
