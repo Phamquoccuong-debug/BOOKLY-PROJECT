@@ -1,3 +1,4 @@
+import { ActivePromotions } from './components/ActivePromotions'
 import { useEffect, useState } from 'react'
 import { HeroSection } from './components/HeroSection'
 import { BookCard } from '../Books/components/BookCard'
@@ -213,13 +214,11 @@ export function Home({ offers = false }: { offers?: boolean }) {
             <div>
               <p>BOOKORY / THÁNG 12</p>
               <h1>Ưu đãi sách</h1>
-              <p>
-                Chưa có dữ liệu chương trình giảm giá từ hệ thống. Giá hiện tại
-                được hiển thị theo danh mục.
-              </p>
+              <p>Khám phá mã ưu đãi đang hoạt động trong hệ thống.</p>
             </div>
             <img src="/figma/offer-books.png" alt="Sách nổi bật" />
           </div>
+          <ActivePromotions />
           <a className="bk-primary" href="#/books">
             Xem danh mục sách
           </a>

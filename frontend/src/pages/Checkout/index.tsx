@@ -1,3 +1,4 @@
+import { VoucherBox, useVoucherQuote } from '../../components/ui/VoucherBox'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
@@ -42,6 +43,14 @@ export function CheckoutPage() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const customer = status === 'authenticated' && user?.role === 'Customer'
+  const voucher = useVoucherQuote(
+    items.map((x) => x.bookId),
+    subtotal,
+    customer && !invalidSelection && items.length > 0,
+    params.get('voucher') || '',
+  )
+  const fee = voucher.quote?.shippingFee ?? shipping
+  const discount = voucher.quote?.discountAmount ?? 0
   function choose(a: Address) {
     setAddressChoice(String(a.id))
     setForm({
@@ -89,8 +98,10 @@ export function CheckoutPage() {
       invalidSelection ||
       !items.length ||
       items.some((x) => !x.isAvailable) ||
-      shipping === null ||
-      busy
+      fee === null ||
+      busy ||
+      voucher.busy ||
+      voucher.needsApply
     )
       return
     if (!phone.test(form.receiverPhone.trim())) {
@@ -103,6 +114,7 @@ export function CheckoutPage() {
         ...form,
         paymentMethod,
         selectedBookIds: ids,
+        promotionCode: voucher.quote?.code,
       })
       if (r.ok) {
         await cart.refreshCart()
@@ -211,9 +223,7 @@ export function CheckoutPage() {
                 <label className="bk-radio selected">
                   <input type="radio" checked readOnly name="shipping" />
                   Giao hàng tiêu chuẩn{' '}
-                  <span>
-                    {shipping === null ? 'Đang tải' : formatPriceVnd(shipping)}
-                  </span>
+                  <span>{fee === null ? 'Đang tải' : formatPriceVnd(fee)}</span>
                 </label>
               </section>
               <section>
@@ -249,6 +259,10 @@ export function CheckoutPage() {
               </section>
             </div>
             <aside className="bk-commerce-summary">
+              <VoucherBox
+                voucher={voucher}
+                enabled={!invalidSelection && items.length > 0}
+              />
               <h2>Tóm tắt đơn hàng</h2>
               <div className="bk-checkout-items">
                 {items.map((i) => (
@@ -268,18 +282,20 @@ export function CheckoutPage() {
                   <dd>{formatPriceVnd(subtotal)}</dd>
                 </div>
                 <div>
+                  <dt>Giảm giá</dt>
+                  <dd>{formatPriceVnd(discount)}</dd>
+                </div>
+                <div>
                   <dt>Phí vận chuyển</dt>
-                  <dd>
-                    {shipping === null ? 'Đang tải' : formatPriceVnd(shipping)}
-                  </dd>
+                  <dd>{fee === null ? 'Đang tải' : formatPriceVnd(fee)}</dd>
                 </div>
               </dl>
               <div className="bk-total">
                 <b>Tổng thanh toán</b>
                 <strong>
-                  {shipping === null
+                  {fee === null
                     ? '—'
-                    : formatPriceVnd(subtotal + shipping)}
+                    : formatPriceVnd(subtotal + fee - discount)}
                 </strong>
               </div>
               {items.some((i) => !i.isAvailable) && (
@@ -295,7 +311,9 @@ export function CheckoutPage() {
                 disabled={
                   busy ||
                   addressLoading ||
-                  shipping === null ||
+                  voucher.busy ||
+                  voucher.needsApply ||
+                  fee === null ||
                   items.some((i) => !i.isAvailable) ||
                   cart.pendingBookIds.length > 0
                 }

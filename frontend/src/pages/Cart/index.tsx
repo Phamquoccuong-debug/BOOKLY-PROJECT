@@ -1,3 +1,4 @@
+import { VoucherBox, useVoucherQuote } from '../../components/ui/VoucherBox'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
@@ -43,6 +44,13 @@ export function CartPage() {
     selected = available.filter((i) => !unselected.includes(i.bookId))
   const subtotal = selected.reduce((sum, i) => sum + i.lineTotal, 0),
     all = available.length > 0 && selected.length === available.length
+  const voucher = useVoucherQuote(
+    selected.map((x) => x.bookId),
+    subtotal,
+    customer && selected.length > 0,
+  )
+  const fee = voucher.quote?.shippingFee ?? shipping
+  const discount = voucher.quote?.discountAmount ?? 0
   const update = async (id: number, qty: number) => {
     const r = await updateQuantity(id, qty)
     setMessage(r.ok ? '' : r.message || 'Không thể cập nhật.')
@@ -54,7 +62,9 @@ export function CartPage() {
     )
   }
   const checkoutHref =
-    '#/checkout?selected=' + selected.map((x) => x.bookId).join(',')
+    '#/checkout?selected=' +
+    selected.map((x) => x.bookId).join(',') +
+    (voucher.quote ? '&voucher=' + encodeURIComponent(voucher.quote.code) : '')
   return (
     <main className="bk-commerce">
       <div className="bk-wrap">
@@ -204,6 +214,7 @@ export function CartPage() {
               </div>
             </div>
             <aside className="bk-commerce-summary">
+              <VoucherBox voucher={voucher} enabled={selected.length > 0} />
               <h2>Tóm tắt đơn hàng</h2>
               <dl>
                 <div>
@@ -217,18 +228,20 @@ export function CartPage() {
                   <dd>{formatPriceVnd(subtotal)}</dd>
                 </div>
                 <div>
+                  <dt>Giảm giá</dt>
+                  <dd>{formatPriceVnd(discount)}</dd>
+                </div>
+                <div>
                   <dt>Phí vận chuyển</dt>
-                  <dd>
-                    {shipping === null ? 'Đang tải' : formatPriceVnd(shipping)}
-                  </dd>
+                  <dd>{fee === null ? 'Đang tải' : formatPriceVnd(fee)}</dd>
                 </div>
               </dl>
               <div className="bk-total">
                 <b>Tổng cộng</b>
                 <strong>
-                  {shipping === null
+                  {fee === null
                     ? '—'
-                    : formatPriceVnd(subtotal + shipping)}
+                    : formatPriceVnd(subtotal + fee - discount)}
                 </strong>
               </div>
               {message && (
@@ -238,6 +251,8 @@ export function CartPage() {
               )}
               {selected.length > 0 &&
               pendingBookIds.length === 0 &&
+              !voucher.busy &&
+              !voucher.needsApply &&
               !clearing ? (
                 <a className="bk-primary" href={checkoutHref}>
                   Tiến hành thanh toán
