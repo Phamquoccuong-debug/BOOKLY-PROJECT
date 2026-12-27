@@ -1,22 +1,8 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from './useAuth'
 import { storefrontRequest } from '../services/storefrontService'
+import { FavoritesContext } from './favoritesTypes'
 
-type Value = {
-  ids: number[]
-  loading: boolean
-  pending: number[]
-  error: string
-  toggle: (id: number) => Promise<void>
-}
-const FavoritesContext = createContext<Value | null>(null)
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { user, status } = useAuth()
   const customer = status === 'authenticated' && user?.role === 'Customer'
@@ -26,32 +12,42 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     [error, setError] = useState('')
   const epoch = useRef(0),
     pendingRef = useRef(new Set<number>())
+
   useEffect(() => {
     const generation = ++epoch.current
-    setIds([])
-    setPending([])
     pendingRef.current.clear()
-    setError('')
-    if (!customer) {
-      setLoading(false)
-      return
+    let active = true
+
+    void (async () => {
+      await Promise.resolve()
+      if (!active || generation !== epoch.current) return
+      setIds([])
+      setPending([])
+      setError('')
+      if (!customer) {
+        setLoading(false)
+        return
+      }
+      setLoading(true)
+      try {
+        const r = await storefrontRequest<number[]>('account/favorites')
+        if (active && generation === epoch.current) setIds(r)
+      } catch (e) {
+        if (active && generation === epoch.current) setError(String(e))
+      } finally {
+        if (active && generation === epoch.current) setLoading(false)
+      }
+    })()
+
+    return () => {
+      active = false
     }
-    setLoading(true)
-    void storefrontRequest<number[]>('account/favorites')
-      .then((r) => {
-        if (generation === epoch.current) setIds(r)
-      })
-      .catch((e) => {
-        if (generation === epoch.current) setError(String(e))
-      })
-      .finally(() => {
-        if (generation === epoch.current) setLoading(false)
-      })
   }, [customer, user?.userId])
+
   const toggle = async (id: number) => {
     if (!customer) {
-      location.hash =
-        '#/login?redirect=' + encodeURIComponent(location.hash || '#/')
+      window.location.hash =
+        '#/login?redirect=' + encodeURIComponent(window.location.hash || '#/')
       return
     }
     if (loading || pendingRef.current.has(id)) return
@@ -78,14 +74,10 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       }
     }
   }
+
   return (
     <FavoritesContext.Provider value={{ ids, loading, pending, error, toggle }}>
       {children}
     </FavoritesContext.Provider>
   )
-}
-export function useFavorites() {
-  const value = useContext(FavoritesContext)
-  if (!value) throw Error('FavoritesProvider missing')
-  return value
 }

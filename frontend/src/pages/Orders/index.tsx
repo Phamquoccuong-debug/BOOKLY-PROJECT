@@ -26,20 +26,23 @@ export function MyOrdersPage() {
     [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
-    void getMyOrders({
-      orderStatus: tab || undefined,
-      page,
-      pageSize: 10,
-    }).then((r) => {
+    void (async () => {
+      await Promise.resolve()
+      if (!active) return
+      setLoading(true)
+      setError('')
+      const r = await getMyOrders({
+        orderStatus: tab || undefined,
+        page,
+        pageSize: 10,
+      })
       if (!active) return
       if (r.ok) {
         setOrders(r.data.items)
         setLast(r.data.totalPages)
       } else setError(r.message)
       setLoading(false)
-    })
+    })()
     return () => {
       active = false
     }

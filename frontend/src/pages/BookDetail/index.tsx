@@ -23,25 +23,32 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
   const customer = status === 'authenticated' && user?.role === 'Customer'
   const staff = status === 'authenticated' && !customer
   useEffect(() => {
-    setLoading(true)
-    setBook(null)
-    setQty(1)
-    void getPublicBookById(Number(bookId)).then((r) => {
+    let active = true
+    void (async () => {
+      await Promise.resolve()
+      if (!active) return
+      setLoading(true)
+      setBook(null)
+      setQty(1)
+      const r = await getPublicBookById(Number(bookId))
+      if (!active) return
       if (r.ok) {
         setBook(r.data)
-        void getPublicBooks({
+        const b = await getPublicBooks({
           categoryId: r.data.categoryId,
           page: 1,
           pageSize: 12,
-        }).then((b) => {
-          if (b.ok)
-            setRelated(
-              b.data.items.filter((x) => x.id !== Number(bookId)).slice(0, 5),
-            )
         })
+        if (active && b.ok)
+          setRelated(
+            b.data.items.filter((x) => x.id !== Number(bookId)).slice(0, 5),
+          )
       } else setMsg(r.message)
-      setLoading(false)
-    })
+      if (active) setLoading(false)
+    })()
+    return () => {
+      active = false
+    }
   }, [bookId])
   if (loading)
     return <main className="bk-wrap bk-section">Đang tải thông tin sách…</main>

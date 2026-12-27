@@ -40,19 +40,22 @@ export function BookReviewSection({
   }, [bookId, page, reload])
   useEffect(() => {
     let active = true
-    setOwn(null)
-    if (customer)
-      void getOwnReview(bookId)
-        .then((r) => {
-          if (active) {
-            setOwn(r)
-            setRating(r.review?.rating || 5)
-            setComment(r.review?.comment || '')
-          }
-        })
-        .catch((e) => {
-          if (active) setMessage(String(e))
-        })
+    void (async () => {
+      await Promise.resolve()
+      if (!active) return
+      setOwn(null)
+      if (!customer) return
+      try {
+        const r = await getOwnReview(bookId)
+        if (active) {
+          setOwn(r)
+          setRating(r.review?.rating || 5)
+          setComment(r.review?.comment || '')
+        }
+      } catch (e) {
+        if (active) setMessage(String(e))
+      }
+    })()
     return () => {
       active = false
     }
