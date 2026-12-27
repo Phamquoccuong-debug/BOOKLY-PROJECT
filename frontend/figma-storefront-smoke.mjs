@@ -58,6 +58,9 @@ try {
       categorySlug: 'van-hoc',
       authors: ['Tác giả A'],
       availableStock: 8,
+      reviewCount: 1,
+      averageRating: 5,
+      soldQuantity: 1,
     },
     {
       id: 2,
@@ -69,9 +72,35 @@ try {
       categorySlug: 'kinh-te',
       authors: ['Tác giả B'],
       availableStock: 3,
+      reviewCount: 0,
+      averageRating: null,
+      soldQuantity: 0,
     },
   ]
   let customer = false
+  const favorites = new Set()
+  const profile = {
+    fullName: 'Khách kiểm thử',
+    email: 'test@example.invalid',
+    phoneNumber: '0901234567',
+  }
+  const address = {
+    id: 1,
+    receiverName: 'Khách kiểm thử',
+    phone: '0901234567',
+    province: 'Hải Phòng',
+    district: 'Lê Chân',
+    ward: 'An Biên',
+    addressLine: '1 Địa chỉ mẫu',
+    isDefault: true,
+  }
+  const promotion = {
+    code: 'BOOK20',
+    discountType: 'PERCENT',
+    discountValue: 20,
+    minOrderAmount: 1,
+    endAt: '2090-01-01T00:00:00Z',
+  }
   const quantities = new Map()
   function cart() {
     const items = books
@@ -128,6 +157,41 @@ try {
       customer = false
       return send({ message: 'Đã đăng xuất' })
     }
+    if (p === '/api/account/profile') return send(profile)
+    if (p === '/api/account/addresses') return send([address])
+    if (p === '/api/account/favorites') return send([...favorites])
+    if (/^\/api\/account\/favorites\/\d+$/.test(p)) {
+      const id = Number(p.split('/').pop())
+      if (m === 'PUT') favorites.add(id)
+      if (m === 'DELETE') favorites.delete(id)
+      return route.fulfill({ status: 204, headers })
+    }
+    if (/^\/api\/books\/\d+\/reviews$/.test(p))
+      return send({
+        items: [],
+        totalCount: 0,
+        averageRating: null,
+        page: 1,
+        pageSize: 10,
+        totalPages: 0,
+      })
+    if (/^\/api\/account\/reviews\/\d+$/.test(p))
+      return send({ eligible: false, review: null })
+    if (p === '/api/promotions/active') return send([promotion])
+    if (p === '/api/promotions/quote') {
+      const a = req.postDataJSON()
+      const subtotal = books
+        .filter((b) => a.selectedBookIds.includes(b.id))
+        .reduce((n, b) => n + b.price * (quantities.get(b.id) || 0), 0)
+      const discountAmount = Math.floor(subtotal * 0.2)
+      return send({
+        code: promotion.code,
+        subtotal,
+        shippingFee: 25000,
+        discountAmount,
+        totalAmount: subtotal + 25000 - discountAmount,
+      })
+    }
     if (p === '/api/categories') return send(category)
     if (p === '/api/books') {
       let data = books.filter(
@@ -141,6 +205,8 @@ try {
               .toLowerCase()
               .includes(u.searchParams.get('search').toLowerCase())),
       )
+      if (u.searchParams.get('sort') === 'best_selling')
+        data = data.filter((b) => b.soldQuantity > 0)
       return send({
         items: data,
         totalCount: data.length,
@@ -253,32 +319,56 @@ try {
   )
   assert.equal(quantities.get(1), 2)
   ok('Logged-in customer adds quantity 2 using original cart API')
+  await page.locator('.bk-heart-inline').click()
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.bk-heart-inline')
+        ?.getAttribute('aria-pressed') === 'true',
+  )
+  assert(favorites.has(1))
   await shot('03-detail-fixture.png')
+  await page.goto(url + '/#/favorites')
+  await page.locator('.bk-favorite-grid .bk-book').first().waitFor()
+  ok('Favorite saved and rendered in account card grid')
+  await page.goto(url + '/#/account')
+  await page.locator('.bk-profile-card input').first().waitFor()
+  assert.equal(
+    await page.locator('.bk-profile-card input').first().inputValue(),
+    profile.fullName,
+  )
+  await page.goto(url + '/#/addresses')
+  await page.getByText('1 Địa chỉ mẫu', { exact: false }).waitFor()
+  ok('Account and saved address render API fixture')
+  await page.goto(url + '/#/books/2')
+  await page.locator('.bk-detail-top').waitFor()
+  await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.bk-cart-icon b')?.textContent === '3',
+  )
   await page.locator('.bk-cart-icon').click()
   await page.waitForURL('**/#/cart')
-  await page.getByText('Sách mẫu A', { exact: true }).first().waitFor()
+  await page.getByRole('checkbox', { name: 'Chọn Sách mẫu B' }).uncheck()
+  await page.getByRole('textbox', { name: 'Mã ưu đãi' }).fill('BOOK20')
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click()
+  await page.getByText('Đã áp dụng mã BOOK20', { exact: true }).waitFor()
   await shot('04-cart-fixture.png')
-  await page.goto(url + '/#/checkout')
-  await page.waitForURL('**/#/checkout')
-  await page.waitForTimeout(700)
-  assert((await page.locator('main').count()) > 0)
-  ok('Existing cart and checkout routes render with unchanged services')
-  await shot('05-checkout-fixture.png')
-  await page.goto(url + '/#/favorites')
   await page
-    .getByText(
-      'Chức năng lưu và đồng bộ sách yêu thích chưa được backend hỗ trợ.',
-    )
-    .waitFor()
-  await page.goto(url + '/#/offers')
-  await page
-    .getByText('Chưa có dữ liệu chương trình giảm giá từ hệ thống.', {
-      exact: false,
-    })
-    .waitFor()
-  ok(
-    'Unsupported favorites and promotions explicitly disclosed, no fabricated API requests',
+    .getByRole('link', { name: 'Tiến hành thanh toán', exact: true })
+    .click()
+  await page.waitForURL('**/#/checkout?selected=1&voucher=BOOK20')
+  await page.locator('input[name="receiverName"]').waitFor()
+  assert.equal(
+    await page.locator('input[name="receiverName"]').inputValue(),
+    address.receiverName,
   )
+  await page.getByText('Đã áp dụng mã BOOK20', { exact: true }).waitFor()
+  assert.equal(await page.locator('.bk-checkout-items>div').count(), 1)
+  ok('Selected checkout and voucher carry over; saved address prefilled')
+  await shot('05-checkout-fixture.png')
+  await page.goto(url + '/#/offers')
+  await page.getByRole('heading', { name: 'BOOK20', exact: true }).waitFor()
+  ok('Active promotions displayed from API fixture')
   await page.goto(url + '/#/reading')
   await page.locator('.bk-feature-article').waitFor()
   ok('Reading page accessible')

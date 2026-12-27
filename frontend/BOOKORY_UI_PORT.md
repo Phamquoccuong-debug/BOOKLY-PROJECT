@@ -1,14 +1,17 @@
-# Bookory storefront contribution
+# Bookory storefront integration
 
-This frontend-only change adapts the Bookory Figma storefront to the current BOOKLY backend contract. The shared backend, database, authentication/cart/order services, checkout logic, VNPay mock callback and admin page implementations are unchanged.
+The Bookory Figma storefront uses the BOOKLY API for the catalog, account, delivery addresses, favorites, cart, selected-item checkout, discounts, order history, verified-purchase reviews and bestseller statistics. Original Figma assets and existing responsive layout are retained. Admin promotion management uses the real API. VNPay remains a mock gateway, not a live payment service; newsletter sending has not been integrated.
 
-## Scope
-- Figma layout: header, footer, rotating hero, home sections, catalog filters, book cards and book detail, including responsive signed-in header.
-- Navigation: catalog/category/filter/search, new books, featured books, offers and reading corner. Customer account icon links to existing order history; admin/staff navigation and sign-out are retained.
-- Existing cart/checkout/order/admin functionality stays on the original API contracts.
-- The backend does not expose wishlist, real promotion/discount, sales-rank, newsletter, or book-review endpoints. Wishlist and promotions show explicit unavailable states; featured books are not claimed to be measured best sellers. Images and editorial copy derive from the team's Figma design. No fictitious ratings, price reductions, paid payment result or customer data are added.
+## Local setup
 
-## Verify locally
-Run `npm ci`, `npm run build`, then `npm run test:storefront` from frontend. Microsoft Edge is required for the smoke test. The test serves the built SPA on 127.0.0.1:5177, intercepts the original API routes with in-memory fixtures, and makes no SQL/API writes. Optional `BOOKORY_EVIDENCE_DIR` saves screenshots outside the source tree.
+1. Merge backend changes first, in sequence. Use the team's original SQL schema and apply the EF Core migration in `backend/BOOKLY.Api` against the intended development database. Do not migrate a production database for this demo. Use the .NET 10 SDK and configure the backend connection string via local settings/environment, not committed secrets.
+2. Start the backend, then run `npm ci` in `frontend`. Set `VITE_API_BASE_URL` to the backend origin (without `/api`) and run `npm run dev` or `npm run build`.
+3. The voucher API supports fixed-amount and percentage discounts from the existing schema; stock, eligibility, delivery fee and totals are checked on the server.
 
-Tested on Windows: 10 checks passed (desktop header/footer and 1200px banner, autoplay, category/search, guest login redirect, customer quantity and cart request, checkout display, explicit unsupported states, reading route, mobile layout, no JavaScript errors/unexpected requests). Production payment or end-to-end database behavior is not asserted by these tests. Before merging, the team should run its own full-stack regression using its database and sandbox gateway.
+## Verification
+
+- `npm run build`
+- `npm run test:storefront`: 12 browser smoke checks with intercepted fixture APIs; no database writes. Microsoft Edge required.
+- `npm run test:storefront:live`: 12 checks when an admin account is provided. Only run with a dedicated local demo database and test-only accounts. This test creates a COD demo order and cancels it; it also modifies test cart/favorite state. Seed the isolated database with a catalog, default customer address, eligible active promotion and a delivered/paid order with a review. Run the frontend at localhost:5173 and API at localhost:5002. Supply `BOOKORY_LIVE_TEST=isolated-demo`, `BOOKORY_TEST_EMAIL`, `BOOKORY_TEST_PASSWORD`, and `BOOKORY_TEST_ADMIN_EMAIL` (admin uses the same demo password); optionally `BOOKORY_EVIDENCE_DIR` for screenshots outside the repo. Never use real customer credentials or production data.
+
+Validated on Windows against an isolated SQL Server database: 14 backend unit/host tests, 12 real HTTP checks, 12 fixture browser checks and 12 live browser checks. No real monetary transaction was performed.

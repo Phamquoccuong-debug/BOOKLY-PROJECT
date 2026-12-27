@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:storefront": "node figma-storefront-smoke.mjs"
+    "test:storefront": "node figma-storefront-smoke.mjs",
+    "test:storefront:live": "node figma-live-smoke.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
