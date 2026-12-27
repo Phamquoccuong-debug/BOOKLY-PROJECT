@@ -18,10 +18,17 @@ namespace BOOKLY.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IConfiguration _configuration;
+    private readonly IHostEnvironment _environment;
 
-    public OrdersController(IOrderService orderService)
+    public OrdersController(
+        IOrderService orderService,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         _orderService = orderService;
+        _configuration = configuration;
+        _environment = environment;
     }
 
     /// <summary>
@@ -113,6 +120,18 @@ public class OrdersController : ControllerBase
         [FromBody] MockVnpayCallbackDto dto,
         CancellationToken cancellationToken)
     {
+        var allowMockVnpay = _configuration.GetValue<bool?>("Payment:AllowMockVnpay")
+            ?? _environment.IsDevelopment();
+
+        if (!allowMockVnpay)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                status = "mock_vnpay_disabled",
+                message = "Chế độ mô phỏng thanh toán VNPAY hiện không được bật trên môi trường này."
+            });
+        }
+
         if (!TryGetActorUserId(out var customerUserId))
             return BuildUnauthorizedResponse();
 

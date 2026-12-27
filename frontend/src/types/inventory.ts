@@ -31,6 +31,8 @@ export interface InventoryLog {
   id: number
   bookId: number
   changeQty: number
+  quantityOnHandChange: number
+  quantityReservedChange: number
   reason: InventoryLogReason | string
   orderId: number | null
   createdBy: number | null

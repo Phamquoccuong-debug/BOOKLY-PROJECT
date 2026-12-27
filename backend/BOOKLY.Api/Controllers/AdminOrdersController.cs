@@ -23,7 +23,7 @@ public class AdminOrdersController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves a paginated and filterable list of all orders (Staff & Admin).
+    /// Retrieves a paginated and filterable list of all orders (Staff &amp; Admin).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetOrders(
@@ -38,7 +38,7 @@ public class AdminOrdersController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves full details of any order by identifier (Staff & Admin).
+    /// Retrieves full details of any order by identifier (Staff &amp; Admin).
     /// </summary>
     [HttpGet("{orderId:long}")]
     public async Task<IActionResult> GetOrderDetail(

@@ -134,6 +134,8 @@ public class InventoryService : IInventoryService
                 Id = l.Id,
                 BookId = l.BookId,
                 ChangeQty = l.ChangeQty,
+                QuantityOnHandChange = l.QuantityOnHandChange,
+                QuantityReservedChange = l.QuantityReservedChange,
                 Reason = l.Reason,
                 OrderId = l.OrderId,
                 CreatedBy = l.CreatedBy,
