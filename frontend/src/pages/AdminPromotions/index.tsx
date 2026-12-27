@@ -35,7 +35,18 @@ export function AdminPromotionsPage() {
   const allowed = status === 'authenticated' && user?.role === 'Admin'
   const reload = async () => setRows(await getAdminPromotions())
   useEffect(() => {
-    if (allowed) void reload().catch((e) => setMessage(String(e)))
+    if (!allowed) return
+    let active = true
+    void getAdminPromotions()
+      .then((data) => {
+        if (active) setRows(data)
+      })
+      .catch((e) => {
+        if (active) setMessage(String(e))
+      })
+    return () => {
+      active = false
+    }
   }, [allowed])
   if (status === 'loading')
     return <main className="bk-wrap bk-section">Đang tải…</main>

@@ -42,12 +42,14 @@ export function BooksPage({
             ),
         )
     })
-  }, [])
+  }, [initialCategorySlug])
   useEffect(() => {
     let alive = true
-    setLoading(true)
-    setError('')
     async function run() {
+      await Promise.resolve()
+      if (!alive) return
+      setLoading(true)
+      setError('')
       let result: BookListItem[] = []
       let p = 1
       let total = 1

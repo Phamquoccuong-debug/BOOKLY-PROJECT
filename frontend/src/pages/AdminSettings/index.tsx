@@ -35,7 +35,13 @@ export function AdminSettingsPage() {
 
   useEffect(() => {
     if (!isStaffOrAdmin) return
-    void loadSetting()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) void loadSetting()
+    })
+    return () => {
+      active = false
+    }
   }, [isStaffOrAdmin, loadSetting])
 
   const handleSave = async (e: FormEvent) => {

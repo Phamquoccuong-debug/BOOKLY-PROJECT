@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useFavorites } from '../../context/FavoritesContext'
+import { useFavorites } from '../../context/useFavorites'
 import { getPublicBookById } from '../../services/bookService'
 import type { BookListItem } from '../../types/book'
 import { BookCard } from '../Books/components/BookCard'
@@ -9,9 +9,12 @@ export function FavoritesContent() {
     [loadingBooks, setLoadingBooks] = useState(false)
   useEffect(() => {
     let live = true
-    setLoadingBooks(true)
-    void Promise.all(ids.map((id) => getPublicBookById(id)))
-      .then((results) => {
+    void (async () => {
+      await Promise.resolve()
+      if (!live) return
+      setLoadingBooks(true)
+      try {
+        const results = await Promise.all(ids.map((id) => getPublicBookById(id)))
         if (live)
           setBooks(
             results.flatMap((r) =>
@@ -20,10 +23,10 @@ export function FavoritesContent() {
                 : [],
             ),
           )
-      })
-      .finally(() => {
+      } finally {
         if (live) setLoadingBooks(false)
-      })
+      }
+    })()
     return () => {
       live = false
     }

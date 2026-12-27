@@ -288,6 +288,9 @@ app.UseAuthorization();
 // 4. Map controller endpoints
 app.MapControllers();
 
+// 5. Ensure core roles and default system settings exist idempotently
+await DbSeeder.SeedAsync(app.Services, app.Configuration, app.Environment);
+
 app.Run();
 
 public partial class Program { }

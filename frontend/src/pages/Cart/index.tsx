@@ -1,4 +1,5 @@
-import { VoucherBox, useVoucherQuote } from '../../components/ui/VoucherBox'
+import { VoucherBox } from '../../components/ui/VoucherBox'
+import { useVoucherQuote } from '../../components/ui/useVoucherQuote'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
@@ -20,13 +21,24 @@ export function CartPage() {
     refreshCart,
     clearCart,
   } = useCart()
-  const [unselected, setUnselected] = useState<number[]>([]),
+  const [unselectedState, setUnselectedState] = useState<{
+      userId: number | undefined
+      ids: number[]
+    }>({ userId: undefined, ids: [] }),
     [shipping, setShipping] = useState<number | null>(null),
     [message, setMessage] = useState('')
   const customer = status === 'authenticated' && user?.role === 'Customer'
-  useEffect(() => {
-    setUnselected([])
-  }, [user?.userId])
+  const unselected =
+    unselectedState.userId === user?.userId ? unselectedState.ids : []
+  const setUnselected = (
+    updater: number[] | ((prev: number[]) => number[]),
+  ) => {
+    setUnselectedState((prev) => {
+      const current = prev.userId === user?.userId ? prev.ids : []
+      const next = typeof updater === 'function' ? updater(current) : updater
+      return { userId: user?.userId, ids: next }
+    })
+  }
   useEffect(() => {
     if (!customer) return
     let live = true

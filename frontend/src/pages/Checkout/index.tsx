@@ -1,4 +1,5 @@
-import { VoucherBox, useVoucherQuote } from '../../components/ui/VoucherBox'
+import { VoucherBox } from '../../components/ui/VoucherBox'
+import { useVoucherQuote } from '../../components/ui/useVoucherQuote'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
@@ -65,22 +66,24 @@ export function CheckoutPage() {
   useEffect(() => {
     if (!customer) return
     let live = true
-    setAddressLoading(true)
-    setForm({ ...blank, receiverName: user?.fullName || '' })
-    void getAddresses()
-      .then((a) => {
+    void (async () => {
+      await Promise.resolve()
+      if (!live) return
+      setAddressLoading(true)
+      setForm({ ...blank, receiverName: user?.fullName || '' })
+      try {
+        const a = await getAddresses()
         if (live) {
           setAddresses(a)
           const def = a.find((x) => x.isDefault)
           if (def) choose(def)
         }
-      })
-      .catch((e) => {
+      } catch (e) {
         if (live) setError(String(e))
-      })
-      .finally(() => {
+      } finally {
         if (live) setAddressLoading(false)
-      })
+      }
+    })()
     void getShippingFee().then((r) => {
       if (live) {
         if (r.ok) setShipping(r.data.shippingFee)
@@ -90,7 +93,7 @@ export function CheckoutPage() {
     return () => {
       live = false
     }
-  }, [customer, user?.userId])
+  }, [customer, user?.userId, user?.fullName])
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
@@ -118,7 +121,7 @@ export function CheckoutPage() {
       })
       if (r.ok) {
         await cart.refreshCart()
-        location.hash = '#/orders/' + r.data.id
+        window.location.assign('#/orders/' + r.data.id)
       } else setError(r.message)
     } finally {
       setBusy(false)

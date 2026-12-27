@@ -14,6 +14,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Seeding:Enabled", "false");
+
         builder.ConfigureTestServices(services =>
         {
             // Reconfigure authentication schemes in test host to route through TestAuthHandler

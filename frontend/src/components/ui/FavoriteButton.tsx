@@ -1,4 +1,4 @@
-import { useFavorites } from '../../context/FavoritesContext'
+import { useFavorites } from '../../context/useFavorites'
 export function FavoriteButton({
   bookId,
   className = 'bk-heart',

@@ -80,7 +80,13 @@ export function AdminOrdersPage() {
 
   useEffect(() => {
     if (!isStaffOrAdmin) return
-    void loadOrders()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) void loadOrders()
+    })
+    return () => {
+      active = false
+    }
   }, [isStaffOrAdmin, loadOrders])
 
   const openDetail = useCallback(async (id: number) => {

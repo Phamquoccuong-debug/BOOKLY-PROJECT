@@ -16,7 +16,7 @@ const categoryOrder = [
   'truyen-tranh',
   'sach-ngoai-van',
 ]
-export const blogTitles = [
+const blogTitles = [
   'Top 10 cuốn sách được đọc nhiều nhất',
   'Hoàng Tử Bé: Khám phá thế giới qua đôi mắt trẻ thơ',
   'Đọc 20 phút, thay đổi mỗi ngày',
