@@ -635,11 +635,11 @@ export function AdminBooksPage() {
   // 1. Auth Loading / Redirecting
   if (authStatus === 'loading' || authStatus === 'unauthenticated') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-10 text-center space-y-3 animate-pulse">
-            <div className="h-6 w-48 mx-auto rounded bg-[#E8DFC9]/60" />
-            <div className="h-4 w-72 mx-auto rounded bg-[#E8DFC9]/40" />
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-10 text-center space-y-3 animate-pulse">
+            <div className="h-6 w-48 mx-auto rounded bg-[#E8E1D8]/60" />
+            <div className="h-4 w-72 mx-auto rounded bg-[#E8E1D8]/40" />
           </div>
         </div>
       </main>
@@ -649,18 +649,18 @@ export function AdminBooksPage() {
   // 2. Auth Error
   if (authStatus === 'error') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4">
-            <h1 className="text-xl font-black text-[#25272B]">
+          <div className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4">
+            <h1 className="text-xl font-black text-[#1E1E1E]">
               Không thể xác minh phiên đăng nhập
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               Vui lòng kiểm tra kết nối tới máy chủ backend và tải lại trang.
             </p>
             <a
-              href="#/discover"
-              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold"
+              href="#/"
+              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#F65D4E] text-white text-xs font-bold"
             >
               Về trang chủ
             </a>
@@ -673,16 +673,16 @@ export function AdminBooksPage() {
   // 3. Forbidden (Customer)
   if (!canAccess) {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16 sm:py-24">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
+          <div className="bg-white rounded-xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-widest text-[#F4775B]">
               403 • ACCESS DENIED
             </p>
-            <h1 className="text-2xl sm:text-3xl font-black text-[#25272B]">
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1E1E1E]">
               Không đủ quyền truy cập
             </h1>
-            <p className="text-sm text-[#25272B]/70 leading-relaxed">
+            <p className="text-sm text-[#1E1E1E]/70 leading-relaxed">
               Trang quản trị sách chỉ dành cho tài khoản{' '}
               <span className="font-bold text-[#7C3AED]">Admin</span> hoặc{' '}
               <span className="font-bold text-[#0D9488]">Staff</span>. Tài khoản hiện tại của bạn
@@ -690,8 +690,8 @@ export function AdminBooksPage() {
             </p>
             <div className="pt-2">
               <a
-                href="#/discover"
-                className="inline-flex items-center px-6 py-3 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold transition-colors"
+                href="#/"
+                className="inline-flex items-center px-6 py-3 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-sm font-bold transition-colors"
               >
                 Quay về trang chủ
               </a>
@@ -705,7 +705,7 @@ export function AdminBooksPage() {
   const isAdminForm = modalMode.type === 'create' || modalMode.type === 'edit_admin'
 
   return (
-    <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14">
+    <main className="flex-1 w-full bg-[#FAF7F2] py-10 sm:py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         {/* HEADER ROW */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -716,10 +716,10 @@ export function AdminBooksPage() {
                 {isAdmin ? 'ADMIN PORTAL' : 'STAFF PORTAL'} • QUẢN TRỊ SÁCH
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#25272B] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1E1E] tracking-tight">
               Quản lý kho sách
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               {isAdmin
                 ? 'Toàn quyền xem, tạo mới, cập nhật giá/danh mục, thông tin cơ bản và ẩn/hiện sách.'
                 : 'Xem danh sách quản trị và cập nhật thông tin cơ bản của sách (không sửa giá, danh mục, trạng thái).'}
@@ -731,7 +731,7 @@ export function AdminBooksPage() {
               type="button"
               onClick={fetchBooks}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs sm:text-sm font-semibold text-[#25272B] transition-colors disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs sm:text-sm font-semibold text-[#1E1E1E] transition-colors disabled:opacity-50 cursor-pointer"
             >
               Làm mới
             </button>
@@ -740,7 +740,7 @@ export function AdminBooksPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
               >
                 <span>+ Thêm sách mới</span>
               </button>
@@ -749,7 +749,7 @@ export function AdminBooksPage() {
         </div>
 
         {/* FILTER & SEARCH BAR */}
-        <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div className="bg-white rounded-xl border border-[#E8E1D8] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div className="sm:col-span-6">
             <input
               type="search"
@@ -757,7 +757,7 @@ export function AdminBooksPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm theo tên sách, ISBN hoặc tác giả..."
               aria-label="Tìm kiếm sách quản trị"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             />
           </div>
 
@@ -769,7 +769,7 @@ export function AdminBooksPage() {
                 setPage(1)
               }}
               aria-label="Lọc theo danh mục"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             >
               <option value="">Tất cả danh mục</option>
               {categories.map((cat) => (
@@ -788,7 +788,7 @@ export function AdminBooksPage() {
                 setPage(1)
               }}
               aria-label="Lọc theo trạng thái"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             >
               <option value="">Tất cả trạng thái</option>
               <option value="ACTIVE">ACTIVE (Đang hiển thị)</option>
@@ -801,7 +801,7 @@ export function AdminBooksPage() {
         {feedback && (
           <div
             role="status"
-            className={`rounded-2xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
+            className={`rounded-xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
               feedback.type === 'success'
                 ? 'bg-[#B9DDCC]/35 border-[#2D6A4F]/30 text-[#1B4332]'
                 : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
@@ -821,47 +821,47 @@ export function AdminBooksPage() {
 
         {/* LIST CONTENT */}
         {loading ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 space-y-4 animate-pulse">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-6 space-y-4 animate-pulse">
             {Array.from({ length: 5 }).map((_, idx) => (
-              <div key={idx} className="h-12 rounded-xl bg-[#E8DFC9]/45" />
+              <div key={idx} className="h-12 rounded-xl bg-[#E8E1D8]/45" />
             ))}
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4"
+            className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4"
           >
-            <h2 className="text-lg font-bold text-[#25272B]">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">
               Không thể tải danh sách sách
             </h2>
-            <p className="text-sm text-[#25272B]/70">{loadError}</p>
+            <p className="text-sm text-[#1E1E1E]/70">{loadError}</p>
             <button
               type="button"
               onClick={fetchBooks}
-              className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer"
             >
               Thử lại
             </button>
           </div>
         ) : books.length === 0 ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-12 text-center space-y-4">
-            <h2 className="text-lg font-bold text-[#25272B]">Không tìm thấy sách nào</h2>
-            <p className="text-sm text-[#25272B]/65">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-12 text-center space-y-4">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">Không tìm thấy sách nào</h2>
+            <p className="text-sm text-[#1E1E1E]/65">
               Chưa có cuốn sách nào khớp với bộ lọc hiện tại.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="text-xs font-semibold text-[#25272B]/65">
-              Tổng cộng: <span className="font-bold text-[#25272B]">{totalCount}</span> cuốn sách
+            <div className="text-xs font-semibold text-[#1E1E1E]/65">
+              Tổng cộng: <span className="font-bold text-[#1E1E1E]">{totalCount}</span> cuốn sách
             </div>
 
-            <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] overflow-hidden shadow-2xs">
+            <div className="bg-white rounded-xl border border-[#E8E1D8] overflow-hidden shadow-2xs">
               {/* DESKTOP TABLE */}
               <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E8DFC9] bg-[#FFF8EF]/70 text-xs font-bold uppercase tracking-wider text-[#25272B]/65">
+                    <tr className="border-b border-[#E8E1D8] bg-[#FAF7F2]/70 text-xs font-bold uppercase tracking-wider text-[#1E1E1E]/65">
                       <th className="py-3.5 px-4">Sách & ISBN</th>
                       <th className="py-3.5 px-4">Tác giả</th>
                       <th className="py-3.5 px-4">Danh mục</th>
@@ -871,31 +871,31 @@ export function AdminBooksPage() {
                       <th className="py-3.5 px-4 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E8DFC9]/70 text-sm">
+                  <tbody className="divide-y divide-[#E8E1D8]/70 text-sm">
                     {books.map((book) => (
-                      <tr key={book.id} className="hover:bg-[#FFF8EF]/50 transition-colors">
+                      <tr key={book.id} className="hover:bg-[#FAF7F2]/50 transition-colors">
                         <td className="py-4 px-4 max-w-[260px]">
-                          <p className="font-bold text-[#25272B] line-clamp-1">{book.title}</p>
-                          <p className="font-mono text-xs text-[#25272B]/60 mt-0.5">
+                          <p className="font-bold text-[#1E1E1E] line-clamp-1">{book.title}</p>
+                          <p className="font-mono text-xs text-[#1E1E1E]/60 mt-0.5">
                             {book.isbn ? `ISBN: ${book.isbn}` : `ID #${book.id}`}
                           </p>
                         </td>
-                        <td className="py-4 px-4 text-xs text-[#25272B]/80">
+                        <td className="py-4 px-4 text-xs text-[#1E1E1E]/80">
                           {book.authors.length > 0
                             ? book.authors.map((a) => a.name).join(', ')
                             : '—'}
                         </td>
-                        <td className="py-4 px-4 text-xs font-semibold text-[#3457E5]">
+                        <td className="py-4 px-4 text-xs font-semibold text-[#B83A2E]">
                           {book.categoryName}
                         </td>
-                        <td className="py-4 px-4 text-right font-bold text-[#25272B]">
+                        <td className="py-4 px-4 text-right font-bold text-[#1E1E1E]">
                           {formatPriceVnd(book.price)}
                         </td>
                         <td className="py-4 px-4 text-center text-xs">
-                          <span className="font-bold text-[#25272B]">
+                          <span className="font-bold text-[#1E1E1E]">
                             {book.availableStock}
                           </span>
-                          <span className="block text-[11px] text-[#25272B]/55">
+                          <span className="block text-[11px] text-[#1E1E1E]/55">
                             Kho: {book.quantityOnHand} / Giữ: {book.quantityReserved}
                           </span>
                         </td>
@@ -904,7 +904,7 @@ export function AdminBooksPage() {
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
                               book.status === 'ACTIVE'
                                 ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                                : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                                : 'bg-slate-100 text-[#1E1E1E]/60 border-[#E8E1D8]'
                             }`}
                           >
                             {book.status}
@@ -916,14 +916,14 @@ export function AdminBooksPage() {
                               type="button"
                               onClick={() => void handleOpenDetail(book.id)}
                               disabled={loadingDetail}
-                              className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs font-bold text-[#1E1E1E] cursor-pointer"
                             >
                               Xem
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditModal(book)}
-                              className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] hover:text-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] hover:text-[#B83A2E] text-xs font-bold text-[#1E1E1E] cursor-pointer"
                             >
                               {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
                             </button>
@@ -935,7 +935,7 @@ export function AdminBooksPage() {
                                   title: book.title,
                                 })
                               }
-                              className="px-2.5 py-1.5 rounded-lg border border-[#3457E5]/35 bg-[#3457E5]/5 hover:bg-[#3457E5]/15 text-xs font-bold text-[#3457E5] cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg border border-[#F65D4E]/35 bg-[#F65D4E]/5 hover:bg-[#F65D4E]/15 text-xs font-bold text-[#B83A2E] cursor-pointer"
                             >
                               Đọc thử
                               {(book.previewPageCount ?? 0) > 0
@@ -970,13 +970,13 @@ export function AdminBooksPage() {
               </div>
 
               {/* MOBILE & TABLET CARDS */}
-              <div className="lg:hidden divide-y divide-[#E8DFC9]">
+              <div className="lg:hidden divide-y divide-[#E8E1D8]">
                 {books.map((book) => (
                   <div key={book.id} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-bold text-[#25272B]">{book.title}</h3>
-                        <p className="font-mono text-xs text-[#25272B]/60">
+                        <h3 className="font-bold text-[#1E1E1E]">{book.title}</h3>
+                        <p className="font-mono text-xs text-[#1E1E1E]/60">
                           {book.isbn || `ID #${book.id}`} • {book.categoryName}
                         </p>
                       </div>
@@ -984,15 +984,15 @@ export function AdminBooksPage() {
                         className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                           book.status === 'ACTIVE'
                             ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                            : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                            : 'bg-slate-100 text-[#1E1E1E]/60 border-[#E8E1D8]'
                         }`}
                       >
                         {book.status}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-[#25272B]/75">
-                      <span className="font-bold text-sm text-[#25272B]">
+                    <div className="flex items-center justify-between text-xs text-[#1E1E1E]/75">
+                      <span className="font-bold text-sm text-[#1E1E1E]">
                         {formatPriceVnd(book.price)}
                       </span>
                       <span>
@@ -1004,14 +1004,14 @@ export function AdminBooksPage() {
                       <button
                         type="button"
                         onClick={() => void handleOpenDetail(book.id)}
-                        className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                        className="flex-1 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                       >
                         Xem
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(book)}
-                        className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                        className="flex-1 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                       >
                         {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
                       </button>
@@ -1023,7 +1023,7 @@ export function AdminBooksPage() {
                             title: book.title,
                           })
                         }
-                        className="flex-1 py-2 rounded-xl border border-[#3457E5]/35 bg-[#3457E5]/5 text-xs font-bold text-[#3457E5] cursor-pointer"
+                        className="flex-1 py-2 rounded-xl border border-[#F65D4E]/35 bg-[#F65D4E]/5 text-xs font-bold text-[#B83A2E] cursor-pointer"
                       >
                         Đọc thử
                         {(book.previewPageCount ?? 0) > 0
@@ -1061,18 +1061,18 @@ export function AdminBooksPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                 >
                   Trước
                 </button>
-                <span className="text-xs font-bold text-[#25272B]">
+                <span className="text-xs font-bold text-[#1E1E1E]">
                   Trang {page} / {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                 >
                   Sau
                 </button>
@@ -1090,60 +1090,60 @@ export function AdminBooksPage() {
           aria-modal="true"
           aria-labelledby="book-detail-modal-title"
         >
-          <div className="w-full max-w-2xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#3457E5]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#B83A2E]">
                   {detailBook.categoryName} • {detailBook.status}
                 </span>
-                <h2 id="book-detail-modal-title" className="text-xl font-black text-[#25272B] mt-1">
+                <h2 id="book-detail-modal-title" className="text-xl font-black text-[#1E1E1E] mt-1">
                   {detailBook.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailBook(null)}
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
                 aria-label="Đóng chi tiết"
               >
                 ✕
               </button>
             </div>
 
-            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-[#FFF8EF] p-4 rounded-2xl border border-[#E8DFC9] text-xs">
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-[#FAF7F2] p-4 rounded-xl border border-[#E8E1D8] text-xs">
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">ISBN</dt>
-                <dd className="font-mono font-bold text-[#25272B] mt-0.5">{detailBook.isbn || '—'}</dd>
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">ISBN</dt>
+                <dd className="font-mono font-bold text-[#1E1E1E] mt-0.5">{detailBook.isbn || '—'}</dd>
               </div>
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">Giá bán</dt>
-                <dd className="font-bold text-[#25272B] mt-0.5">{formatPriceVnd(detailBook.price)}</dd>
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">Giá bán</dt>
+                <dd className="font-bold text-[#1E1E1E] mt-0.5">{formatPriceVnd(detailBook.price)}</dd>
               </div>
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">Nhà xuất bản</dt>
-                <dd className="font-bold text-[#25272B] mt-0.5">{detailBook.publisherName || '—'}</dd>
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">Nhà xuất bản</dt>
+                <dd className="font-bold text-[#1E1E1E] mt-0.5">{detailBook.publisherName || '—'}</dd>
               </div>
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">Năm XB / Số trang</dt>
-                <dd className="font-bold text-[#25272B] mt-0.5">
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">Năm XB / Số trang</dt>
+                <dd className="font-bold text-[#1E1E1E] mt-0.5">
                   {detailBook.publicationYear ?? '—'} / {detailBook.pages ?? '—'} trang
                 </dd>
               </div>
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">Tồn kho (OnHand / Reserved)</dt>
-                <dd className="font-bold text-[#25272B] mt-0.5">
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">Tồn kho (OnHand / Reserved)</dt>
+                <dd className="font-bold text-[#1E1E1E] mt-0.5">
                   {detailBook.quantityOnHand} / {detailBook.quantityReserved} (Khả dụng: {detailBook.availableStock})
                 </dd>
               </div>
               <div>
-                <dt className="text-[#25272B]/55 font-bold uppercase">Cập nhật lần cuối</dt>
-                <dd className="font-bold text-[#25272B] mt-0.5">{formatDate(detailBook.updatedAt)}</dd>
+                <dt className="text-[#1E1E1E]/55 font-bold uppercase">Cập nhật lần cuối</dt>
+                <dd className="font-bold text-[#1E1E1E] mt-0.5">{formatDate(detailBook.updatedAt)}</dd>
               </div>
             </dl>
 
             <div className="space-y-1">
-              <p className="text-xs font-bold uppercase text-[#25272B]/60">Tác giả</p>
-              <p className="text-sm font-semibold text-[#25272B]">
+              <p className="text-xs font-bold uppercase text-[#1E1E1E]/60">Tác giả</p>
+              <p className="text-sm font-semibold text-[#1E1E1E]">
                 {detailBook.authors.length > 0
                   ? detailBook.authors.map((a) => `${a.name} (#${a.id})`).join(', ')
                   : 'Chưa gắn tác giả'}
@@ -1151,8 +1151,8 @@ export function AdminBooksPage() {
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs font-bold uppercase text-[#25272B]/60">Mô tả</p>
-              <p className="text-sm text-[#25272B]/80 leading-relaxed">
+              <p className="text-xs font-bold uppercase text-[#1E1E1E]/60">Mô tả</p>
+              <p className="text-sm text-[#1E1E1E]/80 leading-relaxed">
                 {detailBook.description || 'Chưa có mô tả.'}
               </p>
             </div>
@@ -1161,7 +1161,7 @@ export function AdminBooksPage() {
               <button
                 type="button"
                 onClick={() => setDetailBook(null)}
-                className="px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#F65D4E] text-white text-xs font-bold cursor-pointer"
               >
                 Đóng
               </button>
@@ -1178,9 +1178,9 @@ export function AdminBooksPage() {
           aria-modal="true"
           aria-labelledby="book-form-modal-title"
         >
-          <div className="w-full max-w-2xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 id="book-form-modal-title" className="text-xl font-black text-[#25272B]">
+              <h2 id="book-form-modal-title" className="text-xl font-black text-[#1E1E1E]">
                 {modalMode.type === 'create'
                   ? 'Thêm sách mới (Admin)'
                   : modalMode.type === 'edit_admin'
@@ -1191,7 +1191,7 @@ export function AdminBooksPage() {
                 type="button"
                 onClick={closeModal}
                 disabled={submitting}
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
                 aria-label="Đóng"
               >
                 ✕
@@ -1210,7 +1210,7 @@ export function AdminBooksPage() {
             <form onSubmit={handleFormSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="book-title" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-title" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Tiêu đề sách <span className="text-[#F4775B]">*</span>
                   </label>
                   <input
@@ -1220,12 +1220,12 @@ export function AdminBooksPage() {
                     onChange={(e) => setFormTitle(e.target.value)}
                     maxLength={255}
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-isbn" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-isbn" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     ISBN
                   </label>
                   <input
@@ -1235,14 +1235,14 @@ export function AdminBooksPage() {
                     onChange={(e) => setFormIsbn(e.target.value)}
                     maxLength={20}
                     placeholder="Ví dụ: 9786041140783"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm font-mono text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm font-mono text-[#1E1E1E]"
                   />
                 </div>
 
                 {isAdminForm && (
                   <>
                     <div className="space-y-1.5">
-                      <label htmlFor="book-price" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                      <label htmlFor="book-price" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                         Giá bán (VNĐ) <span className="text-[#F4775B]">*</span>
                       </label>
                       <input
@@ -1252,12 +1252,12 @@ export function AdminBooksPage() {
                         value={formPrice}
                         onChange={(e) => setFormPrice(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                       />
                     </div>
 
                     <div className="sm:col-span-2 space-y-1.5">
-                      <label htmlFor="book-category" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                      <label htmlFor="book-category" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                         Danh mục <span className="text-[#F4775B]">*</span>
                       </label>
                       <select
@@ -1265,7 +1265,7 @@ export function AdminBooksPage() {
                         value={formCategoryId}
                         onChange={(e) => setFormCategoryId(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                       >
                         <option value="">-- Chọn danh mục --</option>
                         {categories.map((cat) => (
@@ -1281,7 +1281,7 @@ export function AdminBooksPage() {
                 <div className="sm:col-span-2 space-y-1.5 relative">
                   <label
                     htmlFor="book-publisher"
-                    className="block text-xs font-bold uppercase text-[#25272B]/80"
+                    className="block text-xs font-bold uppercase text-[#1E1E1E]/80"
                   >
                     Nhà xuất bản (gõ để tìm gợi ý hoặc nhập mới)
                   </label>
@@ -1305,7 +1305,7 @@ export function AdminBooksPage() {
                         if (e.key === 'Escape') setPublisherDropdownOpen(false)
                       }}
                       placeholder="VD: NXB Trẻ, NXB Kim Đồng..."
-                      className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] disabled:opacity-60"
+                      className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] disabled:opacity-60"
                     />
                     {formPublisherInput && !loadingLookups && (
                       <button
@@ -1315,7 +1315,7 @@ export function AdminBooksPage() {
                           setPublisherDropdownOpen(false)
                         }}
                         aria-label="Xóa nhà xuất bản"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#25272B]/50 hover:text-[#C0421F] px-1 cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#1E1E1E]/50 hover:text-[#C0421F] px-1 cursor-pointer"
                       >
                         &times;
                       </button>
@@ -1339,7 +1339,7 @@ export function AdminBooksPage() {
                       <div
                         role="listbox"
                         aria-label="Gợi ý nhà xuất bản"
-                        className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#E8DFC9] shadow-lg py-1"
+                        className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#E8E1D8] shadow-lg py-1"
                       >
                         {filteredPublishers.map((pub) => (
                           <button
@@ -1350,10 +1350,10 @@ export function AdminBooksPage() {
                               setFormPublisherInput(pub.name)
                               setPublisherDropdownOpen(false)
                             }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#25272B] hover:bg-[#3457E5]/10 hover:text-[#3457E5] flex items-center justify-between gap-2 cursor-pointer"
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1E1E1E] hover:bg-[#F65D4E]/10 hover:text-[#B83A2E] flex items-center justify-between gap-2 cursor-pointer"
                           >
                             <span className="truncate">{pub.name}</span>
-                            <span className="text-[10px] font-medium text-[#25272B]/50 shrink-0">
+                            <span className="text-[10px] font-medium text-[#1E1E1E]/50 shrink-0">
                               Đã có
                             </span>
                           </button>
@@ -1366,7 +1366,7 @@ export function AdminBooksPage() {
                               setFormPublisherInput(cleanedTyped)
                               setPublisherDropdownOpen(false)
                             }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8DFC9] flex items-center justify-between gap-2 cursor-pointer"
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8E1D8] flex items-center justify-between gap-2 cursor-pointer"
                           >
                             <span className="truncate">+ Tạo NXB mới: &ldquo;{cleanedTyped}&rdquo;</span>
                             <span className="text-[10px] font-bold uppercase shrink-0">Mới</span>
@@ -1380,12 +1380,12 @@ export function AdminBooksPage() {
                 <div className="sm:col-span-2 space-y-2 relative">
                   <label
                     htmlFor="book-author-input"
-                    className="block text-xs font-bold uppercase text-[#25272B]/80"
+                    className="block text-xs font-bold uppercase text-[#1E1E1E]/80"
                   >
                     Tác giả (gõ tên để nhận gợi ý hoặc nhấn Enter thêm tác giả mới)
                   </label>
                   {loadingLookups ? (
-                    <div className="p-3 rounded-xl bg-white border border-[#E8DFC9] text-xs text-[#25272B]/65 animate-pulse">
+                    <div className="p-3 rounded-xl bg-white border border-[#E8E1D8] text-xs text-[#1E1E1E]/65 animate-pulse">
                       Đang tải danh sách tác giả và nhà xuất bản...
                     </div>
                   ) : lookupError ? (
@@ -1397,7 +1397,7 @@ export function AdminBooksPage() {
                       <button
                         type="button"
                         onClick={() => void ensureLookupsLoaded(true)}
-                        className="shrink-0 px-3 py-1 rounded-lg bg-[#3457E5] text-white font-bold cursor-pointer"
+                        className="shrink-0 px-3 py-1 rounded-lg bg-[#F65D4E] text-white font-bold cursor-pointer"
                       >
                         Thử lại
                       </button>
@@ -1418,7 +1418,7 @@ export function AdminBooksPage() {
                                 key={name}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
                                   isExisting
-                                    ? 'bg-[#3457E5]/10 border-[#3457E5]/35 text-[#3457E5]'
+                                    ? 'bg-[#F65D4E]/10 border-[#F65D4E]/35 text-[#B83A2E]'
                                     : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]'
                                 }`}
                               >
@@ -1460,13 +1460,13 @@ export function AdminBooksPage() {
                           }}
                           onKeyDown={handleAuthorKeyDown}
                           placeholder="Gõ tên tác giả (VD: Nguyễn Nhật Ánh, Dale Carnegie)..."
-                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                         />
                         <button
                           type="button"
                           onClick={() => addAuthorNameToForm(authorInput)}
                           disabled={!collapseSpaces(authorInput)}
-                          className="px-4 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2845C7] disabled:opacity-45 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                          className="px-4 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] disabled:opacity-45 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
                         >
                           + Thêm
                         </button>
@@ -1502,7 +1502,7 @@ export function AdminBooksPage() {
                           <div
                             role="listbox"
                             aria-label="Gợi ý tác giả"
-                            className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E8DFC9] shadow-lg py-1"
+                            className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E8E1D8] shadow-lg py-1"
                           >
                             {suggestions.map((author) => (
                               <button
@@ -1510,10 +1510,10 @@ export function AdminBooksPage() {
                                 type="button"
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => addAuthorNameToForm(author.name)}
-                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#25272B] hover:bg-[#3457E5]/10 hover:text-[#3457E5] flex items-center justify-between gap-2 cursor-pointer"
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1E1E1E] hover:bg-[#F65D4E]/10 hover:text-[#B83A2E] flex items-center justify-between gap-2 cursor-pointer"
                               >
                                 <span className="truncate">{author.name}</span>
-                                <span className="text-[10px] font-medium text-[#25272B]/50 shrink-0">
+                                <span className="text-[10px] font-medium text-[#1E1E1E]/50 shrink-0">
                                   Tác giả đã có
                                 </span>
                               </button>
@@ -1523,7 +1523,7 @@ export function AdminBooksPage() {
                                 type="button"
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => addAuthorNameToForm(cleanedTyped)}
-                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8DFC9] flex items-center justify-between gap-2 cursor-pointer"
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8E1D8] flex items-center justify-between gap-2 cursor-pointer"
                               >
                                 <span className="truncate">
                                   + Thêm tác giả mới: &ldquo;{cleanedTyped}&rdquo;
@@ -1539,7 +1539,7 @@ export function AdminBooksPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-year" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-year" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Năm xuất bản
                   </label>
                   <input
@@ -1549,12 +1549,12 @@ export function AdminBooksPage() {
                     max={2100}
                     value={formYear}
                     onChange={(e) => setFormYear(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-pages" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-pages" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Số trang
                   </label>
                   <input
@@ -1563,12 +1563,12 @@ export function AdminBooksPage() {
                     min={1}
                     value={formPages}
                     onChange={(e) => setFormPages(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-2">
-                  <label htmlFor="book-cover" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-cover" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Ảnh bìa sách (tải file lên hoặc nhập URL)
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1579,9 +1579,9 @@ export function AdminBooksPage() {
                       onChange={(e) => setFormCoverUrl(e.target.value)}
                       maxLength={1000}
                       placeholder="Tải ảnh lên từ máy hoặc dán URL ảnh bìa..."
-                      className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                      className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                     />
-                    <label className="px-4 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer shrink-0">
+                    <label className="px-4 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer shrink-0">
                       {uploadingCover ? 'Đang tải...' : 'Tải ảnh bìa'}
                       <input
                         type="file"
@@ -1601,12 +1601,12 @@ export function AdminBooksPage() {
                       <img
                         src={resolveMediaUrl(formCoverUrl)}
                         alt="Xem trước ảnh bìa"
-                        className="h-24 w-16 object-cover rounded-lg border border-[#E8DFC9] bg-[#FAF6EE]"
+                        className="h-24 w-16 object-cover rounded-lg border border-[#E8E1D8] bg-[#FAF6EE]"
                       />
                       <button
                         type="button"
                         onClick={() => setFormCoverUrl('')}
-                        className="px-3 py-1.5 rounded-lg border border-[#E8DFC9] bg-white text-xs font-bold text-[#C0421F] cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#E8E1D8] bg-white text-xs font-bold text-[#C0421F] cursor-pointer"
                       >
                         Xóa ảnh bìa
                       </button>
@@ -1615,7 +1615,7 @@ export function AdminBooksPage() {
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="book-description" className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label htmlFor="book-description" className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Mô tả
                   </label>
                   <textarea
@@ -1623,7 +1623,7 @@ export function AdminBooksPage() {
                     rows={3}
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
               </div>
@@ -1633,14 +1633,14 @@ export function AdminBooksPage() {
                   type="button"
                   onClick={closeModal}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || loadingLookups || Boolean(lookupError)}
-                  className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   {submitting
                     ? 'Đang lưu...'
@@ -1691,16 +1691,16 @@ export function AdminBooksPage() {
           aria-modal="true"
           aria-labelledby="confirm-book-status-title"
         >
-          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl">
+          <div className="w-full max-w-md bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl">
             <div className="space-y-2">
-              <h2 id="confirm-book-status-title" className="text-lg font-black text-[#25272B]">
+              <h2 id="confirm-book-status-title" className="text-lg font-black text-[#1E1E1E]">
                 {confirmStatusBook.nextStatus === 'HIDDEN'
                   ? 'Xác nhận ẩn sách'
                   : 'Xác nhận hiển thị lại sách'}
               </h2>
-              <p className="text-sm text-[#25272B]/75 leading-relaxed">
+              <p className="text-sm text-[#1E1E1E]/75 leading-relaxed">
                 Bạn có chắc chắn muốn chuyển trạng thái sách{' '}
-                <span className="font-bold text-[#25272B]">"{confirmStatusBook.book.title}"</span>{' '}
+                <span className="font-bold text-[#1E1E1E]">"{confirmStatusBook.book.title}"</span>{' '}
                 sang <span className="font-mono font-bold">{confirmStatusBook.nextStatus}</span>?
               </p>
             </div>
@@ -1709,7 +1709,7 @@ export function AdminBooksPage() {
                 type="button"
                 onClick={() => setConfirmStatusBook(null)}
                 disabled={togglingId === confirmStatusBook.book.id}
-                className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
               >
                 Hủy
               </button>

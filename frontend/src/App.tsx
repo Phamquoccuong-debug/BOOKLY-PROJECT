@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Header } from './components/layout/Header'
 import { Footer } from './components/layout/Footer'
+import { AdminLayout, type AdminRouteName } from './components/layout/AdminLayout'
 import { Home, ReadingPage } from './pages/Home'
 import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
@@ -21,6 +22,7 @@ import { AdminOrdersPage } from './pages/AdminOrders'
 import { AdminSettingsPage } from './pages/AdminSettings'
 import { AdminPromotionsPage } from './pages/AdminPromotions'
 import { AdminBannersPage } from './pages/AdminBanners'
+import { AdminDashboardPage } from './pages/AdminDashboard'
 
 type AppRoute =
   | { name: 'home' }
@@ -42,6 +44,7 @@ type AppRoute =
   | { name: 'order-detail'; orderId: string }
   | { name: 'login' }
   | { name: 'register' }
+  | { name: 'admin-dashboard' }
   | { name: 'admin-categories' }
   | { name: 'admin-books' }
   | { name: 'admin-inventory' }
@@ -53,6 +56,14 @@ type AppRoute =
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
   if (hash === '#/admin/promotions') return { name: 'admin-promotions' }
+  if (
+    hash === '#admin' ||
+    hash === '#/admin' ||
+    hash === '#admin/dashboard' ||
+    hash === '#/admin/dashboard'
+  ) {
+    return { name: 'admin-dashboard' }
+  }
   if (hash === '#admin/banners' || hash === '#/admin/banners')
     return { name: 'admin-banners' }
   if (hash === '#/reading') return { name: 'reading' }
@@ -166,21 +177,38 @@ function App() {
 
   const isAuthRoute =
     currentRoute.name === 'login' || currentRoute.name === 'register'
+  const isAdminRoute = currentRoute.name.startsWith('admin-')
 
   return (
     <AuthProvider>
       <CartProvider>
         <FavoritesProvider>
           <div
-            className={`min-h-screen flex flex-col font-sans antialiased ${!isAuthRoute && !currentRoute.name.startsWith('admin') ? 'bk-app' : ''} ${
-              isAuthRoute
-                ? 'bg-[#FAF9F6] text-[#1A1A1A] selection:bg-[#1F4E3D]/15 selection:text-[#1A1A1A]'
-                : 'bg-white text-[#1F2937] selection:bg-[#B63A2E]/15 selection:text-[#1F2937]'
-            }`}
+            className={`min-h-screen flex flex-col font-sans antialiased ${!isAuthRoute && !isAdminRoute ? 'bk-app' : ''} bg-[#FAF7F2] text-[#1E1E1E] selection:bg-[#F65D4E]/15 selection:text-[#1E1E1E]`}
           >
-            {!isAuthRoute && <Header />}
+            {!isAuthRoute && !isAdminRoute && <Header />}
 
-            {currentRoute.name === 'book-detail' ? (
+            {isAdminRoute ? (
+              <AdminLayout activeRoute={currentRoute.name as AdminRouteName}>
+                {currentRoute.name === 'admin-dashboard' ? (
+                  <AdminDashboardPage />
+                ) : currentRoute.name === 'admin-categories' ? (
+                  <AdminCategoriesPage />
+                ) : currentRoute.name === 'admin-books' ? (
+                  <AdminBooksPage />
+                ) : currentRoute.name === 'admin-inventory' ? (
+                  <AdminInventoryPage />
+                ) : currentRoute.name === 'admin-orders' ? (
+                  <AdminOrdersPage />
+                ) : currentRoute.name === 'admin-settings' ? (
+                  <AdminSettingsPage />
+                ) : currentRoute.name === 'admin-promotions' ? (
+                  <AdminPromotionsPage />
+                ) : (
+                  <AdminBannersPage />
+                )}
+              </AdminLayout>
+            ) : currentRoute.name === 'book-detail' ? (
               <BookDetailPage
                 key={currentRoute.bookId}
                 bookId={currentRoute.bookId}
@@ -216,25 +244,11 @@ function App() {
               <LoginPage />
             ) : currentRoute.name === 'register' ? (
               <RegisterPage />
-            ) : currentRoute.name === 'admin-categories' ? (
-              <AdminCategoriesPage />
-            ) : currentRoute.name === 'admin-books' ? (
-              <AdminBooksPage />
-            ) : currentRoute.name === 'admin-inventory' ? (
-              <AdminInventoryPage />
-            ) : currentRoute.name === 'admin-orders' ? (
-              <AdminOrdersPage />
-            ) : currentRoute.name === 'admin-settings' ? (
-              <AdminSettingsPage />
-            ) : currentRoute.name === 'admin-promotions' ? (
-              <AdminPromotionsPage />
-            ) : currentRoute.name === 'admin-banners' ? (
-              <AdminBannersPage />
             ) : (
               <Home />
             )}
 
-            {!isAuthRoute && <Footer />}
+            {!isAuthRoute && !isAdminRoute && <Footer />}
           </div>
         </FavoritesProvider>
       </CartProvider>

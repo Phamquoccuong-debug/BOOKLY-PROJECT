@@ -253,8 +253,8 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
           type: outcome === 'PAID' ? 'success' : 'error',
           text:
             outcome === 'PAID'
-              ? 'Mô phỏng thanh toán VNPAY thành công. Đơn hàng đã chuyển sang Đã xác nhận.'
-              : 'Đã ghi nhận giao dịch thất bại. Hệ thống đã cấp mã giao dịch (TxnRef) mới để bạn thử lại trước khi hết hạn.',
+              ? 'Thanh toán VNPAY thành công. Đơn hàng đã chuyển sang trạng thái Đã xác nhận.'
+              : 'Đã ghi nhận giao dịch chưa thành công. Hệ thống đã cấp mã giao dịch (TxnRef) mới để bạn thử lại trước khi hết hạn.',
         })
       } else {
         setFeedback({ type: 'error', text: res.message })
@@ -341,13 +341,13 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
           </div>
         )}
 
-        {/* Sandbox VNPAY Payment Panel */}
+        {/* VNPAY Payment Confirmation Panel */}
         {isWaitingVnpay && order.payment.txnRef && (
           <section className="rounded-xl border border-[#E5C9C3] bg-[#FDF6F4] p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EFE0DC]">
               <div className="space-y-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#B63A2E]">
-                  VNPAY Sandbox &bull; Mô phỏng thanh toán
+                  Cổng thanh toán VNPAY
                 </p>
                 <h2 className="text-lg sm:text-xl font-bold text-[#1F2937]">
                   Đơn hàng đang chờ xác nhận thanh toán
@@ -381,7 +381,7 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
                 onClick={() => void handleMockVnpay('PAID')}
                 className="px-5 py-2.5 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
-                {mutating ? 'Đang xử lý...' : 'Mô phỏng thanh toán thành công (PAID)'}
+                {mutating ? 'Đang xử lý...' : 'Xác nhận đã thanh toán VNPAY'}
               </button>
 
               <button
@@ -390,7 +390,7 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
                 onClick={() => void handleMockVnpay('FAILED')}
                 className="bk-outline disabled:opacity-45"
               >
-                Mô phỏng thất bại (FAILED)
+                Báo giao dịch thất bại
               </button>
             </div>
           </section>

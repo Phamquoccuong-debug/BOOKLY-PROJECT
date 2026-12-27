@@ -84,12 +84,12 @@ function formatReasonLabel(reason: string): { label: string; className: string }
     case 'ORDER_RESERVE':
       return {
         label: 'ORDER_RESERVE',
-        className: 'bg-[#3457E5]/10 text-[#3457E5] border-[#3457E5]/25',
+        className: 'bg-[#F65D4E]/10 text-[#B83A2E] border-[#F65D4E]/25',
       }
     case 'ORDER_RELEASE':
       return {
         label: 'ORDER_RELEASE',
-        className: 'bg-slate-100 text-[#25272B]/75 border-[#E8DFC9]',
+        className: 'bg-slate-100 text-[#1E1E1E]/75 border-[#E8E1D8]',
       }
     case 'ORDER_CONFIRM':
       return {
@@ -99,7 +99,7 @@ function formatReasonLabel(reason: string): { label: string; className: string }
     default:
       return {
         label: reason,
-        className: 'bg-slate-100 text-[#25272B]/75 border-[#E8DFC9]',
+        className: 'bg-slate-100 text-[#1E1E1E]/75 border-[#E8E1D8]',
       }
   }
 }
@@ -421,11 +421,11 @@ export function AdminInventoryPage() {
   // 1. Auth Loading / Redirecting
   if (authStatus === 'loading' || authStatus === 'unauthenticated') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-10 text-center space-y-3 animate-pulse">
-            <div className="h-6 w-48 mx-auto rounded bg-[#E8DFC9]/60" />
-            <div className="h-4 w-72 mx-auto rounded bg-[#E8DFC9]/40" />
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-10 text-center space-y-3 animate-pulse">
+            <div className="h-6 w-48 mx-auto rounded bg-[#E8E1D8]/60" />
+            <div className="h-4 w-72 mx-auto rounded bg-[#E8E1D8]/40" />
           </div>
         </div>
       </main>
@@ -435,18 +435,18 @@ export function AdminInventoryPage() {
   // 2. Auth Error
   if (authStatus === 'error') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4">
-            <h1 className="text-xl font-black text-[#25272B]">
+          <div className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4">
+            <h1 className="text-xl font-black text-[#1E1E1E]">
               Không thể xác minh phiên đăng nhập
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               Vui lòng kiểm tra kết nối tới máy chủ backend và tải lại trang.
             </p>
             <a
-              href="#/discover"
-              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold"
+              href="#/"
+              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#F65D4E] text-white text-xs font-bold"
             >
               Về trang chủ
             </a>
@@ -459,16 +459,16 @@ export function AdminInventoryPage() {
   // 3. Forbidden (Customer)
   if (!canAccess) {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16 sm:py-24">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
+          <div className="bg-white rounded-xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-widest text-[#F4775B]">
               403 • ACCESS DENIED
             </p>
-            <h1 className="text-2xl sm:text-3xl font-black text-[#25272B]">
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1E1E1E]">
               Không đủ quyền truy cập
             </h1>
-            <p className="text-sm text-[#25272B]/70 leading-relaxed">
+            <p className="text-sm text-[#1E1E1E]/70 leading-relaxed">
               Trang quản lý tồn kho chỉ dành cho tài khoản{' '}
               <span className="font-bold text-[#7C3AED]">Admin</span> hoặc{' '}
               <span className="font-bold text-[#0D9488]">Staff</span>. Tài khoản hiện tại của bạn
@@ -476,8 +476,8 @@ export function AdminInventoryPage() {
             </p>
             <div className="pt-2">
               <a
-                href="#/discover"
-                className="inline-flex items-center px-6 py-3 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold transition-colors"
+                href="#/"
+                className="inline-flex items-center px-6 py-3 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-sm font-bold transition-colors"
               >
                 Quay về trang chủ
               </a>
@@ -489,7 +489,7 @@ export function AdminInventoryPage() {
   }
 
   return (
-    <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14">
+    <main className="flex-1 w-full bg-[#FAF7F2] py-10 sm:py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         {/* HEADER ROW */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -500,10 +500,10 @@ export function AdminInventoryPage() {
                 {isAdmin ? 'ADMIN PORTAL' : 'STAFF PORTAL'} • QUẢN LÝ TỒN KHO
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#25272B] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1E1E] tracking-tight">
               Quản lý tồn kho sách
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               {isAdmin
                 ? 'Theo dõi tồn kho, nhập hàng, điều chỉnh kiểm kê, cấu hình ngưỡng cảnh báo và xem lịch sử kho.'
                 : 'Theo dõi tồn kho, nhập hàng và xem lịch sử giao dịch kho.'}
@@ -514,14 +514,14 @@ export function AdminInventoryPage() {
             type="button"
             onClick={fetchInventory}
             disabled={loading}
-            className="self-start sm:self-auto px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs sm:text-sm font-semibold text-[#25272B] transition-colors disabled:opacity-50 cursor-pointer"
+            className="self-start sm:self-auto px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs sm:text-sm font-semibold text-[#1E1E1E] transition-colors disabled:opacity-50 cursor-pointer"
           >
             Làm mới
           </button>
         </div>
 
         {/* FILTER & SEARCH BAR */}
-        <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div className="bg-white rounded-xl border border-[#E8E1D8] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div className="sm:col-span-5">
             <input
               type="search"
@@ -529,7 +529,7 @@ export function AdminInventoryPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm theo tên sách hoặc ISBN..."
               aria-label="Tìm kiếm tồn kho theo tên sách hoặc ISBN"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             />
           </div>
 
@@ -541,7 +541,7 @@ export function AdminInventoryPage() {
                 setPage(1)
               }}
               aria-label="Lọc theo danh mục"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             >
               <option value="">Tất cả danh mục</option>
               {categories.map((cat) => (
@@ -560,7 +560,7 @@ export function AdminInventoryPage() {
                 setPage(1)
               }}
               aria-label="Lọc theo tình trạng tồn kho"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E]"
             >
               <option value="all">Tất cả trạng thái kho</option>
               <option value="in_stock">Còn hàng</option>
@@ -574,7 +574,7 @@ export function AdminInventoryPage() {
         {feedback && (
           <div
             role="status"
-            className={`rounded-2xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
+            className={`rounded-xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
               feedback.type === 'success'
                 ? 'bg-[#B9DDCC]/35 border-[#2D6A4F]/30 text-[#1B4332]'
                 : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
@@ -594,49 +594,49 @@ export function AdminInventoryPage() {
 
         {/* INVENTORY LIST */}
         {loading ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 space-y-4 animate-pulse">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-6 space-y-4 animate-pulse">
             {Array.from({ length: 5 }).map((_, idx) => (
-              <div key={idx} className="h-12 rounded-xl bg-[#E8DFC9]/45" />
+              <div key={idx} className="h-12 rounded-xl bg-[#E8E1D8]/45" />
             ))}
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4"
+            className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4"
           >
-            <h2 className="text-lg font-bold text-[#25272B]">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">
               Không thể tải dữ liệu tồn kho
             </h2>
-            <p className="text-sm text-[#25272B]/70">{loadError}</p>
+            <p className="text-sm text-[#1E1E1E]/70">{loadError}</p>
             <button
               type="button"
               onClick={fetchInventory}
-              className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer"
             >
               Thử lại
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-12 text-center space-y-3">
-            <h2 className="text-lg font-bold text-[#25272B]">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-12 text-center space-y-3">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">
               Không có dữ liệu tồn kho phù hợp
             </h2>
-            <p className="text-sm text-[#25272B]/65">
+            <p className="text-sm text-[#1E1E1E]/65">
               Chưa có đầu sách nào khớp với điều kiện tìm kiếm hoặc bộ lọc hiện tại.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="text-xs font-semibold text-[#25272B]/65">
-              Tổng cộng: <span className="font-bold text-[#25272B]">{totalCount}</span> đầu sách trong kho
+            <div className="text-xs font-semibold text-[#1E1E1E]/65">
+              Tổng cộng: <span className="font-bold text-[#1E1E1E]">{totalCount}</span> đầu sách trong kho
             </div>
 
-            <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] overflow-hidden shadow-2xs">
+            <div className="bg-white rounded-xl border border-[#E8E1D8] overflow-hidden shadow-2xs">
               {/* DESKTOP TABLE */}
               <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E8DFC9] bg-[#FFF8EF]/70 text-xs font-bold uppercase tracking-wider text-[#25272B]/65">
+                    <tr className="border-b border-[#E8E1D8] bg-[#FAF7F2]/70 text-xs font-bold uppercase tracking-wider text-[#1E1E1E]/65">
                       <th className="py-3.5 px-4">Sách & ISBN</th>
                       <th className="py-3.5 px-4">Danh mục</th>
                       <th className="py-3.5 px-4 text-center">Thực tế</th>
@@ -648,30 +648,30 @@ export function AdminInventoryPage() {
                       <th className="py-3.5 px-4 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E8DFC9]/70 text-sm">
+                  <tbody className="divide-y divide-[#E8E1D8]/70 text-sm">
                     {items.map((item) => {
                       const badge = getStockBadge(item)
                       return (
-                        <tr key={item.bookId} className="hover:bg-[#FFF8EF]/50 transition-colors">
+                        <tr key={item.bookId} className="hover:bg-[#FAF7F2]/50 transition-colors">
                           <td className="py-4 px-4 max-w-[240px]">
-                            <p className="font-bold text-[#25272B] line-clamp-1">{item.title}</p>
-                            <p className="font-mono text-xs text-[#25272B]/60 mt-0.5">
+                            <p className="font-bold text-[#1E1E1E] line-clamp-1">{item.title}</p>
+                            <p className="font-mono text-xs text-[#1E1E1E]/60 mt-0.5">
                               {item.isbn ? `ISBN: ${item.isbn}` : `Book #${item.bookId}`}
                             </p>
                           </td>
-                          <td className="py-4 px-4 text-xs font-semibold text-[#3457E5]">
+                          <td className="py-4 px-4 text-xs font-semibold text-[#B83A2E]">
                             {item.categoryName}
                           </td>
-                          <td className="py-4 px-4 text-center font-bold text-[#25272B]">
+                          <td className="py-4 px-4 text-center font-bold text-[#1E1E1E]">
                             {item.quantityOnHand}
                           </td>
-                          <td className="py-4 px-4 text-center font-semibold text-[#25272B]/75">
+                          <td className="py-4 px-4 text-center font-semibold text-[#1E1E1E]/75">
                             {item.quantityReserved}
                           </td>
-                          <td className="py-4 px-4 text-center font-black text-[#25272B]">
+                          <td className="py-4 px-4 text-center font-black text-[#1E1E1E]">
                             {item.availableStock}
                           </td>
-                          <td className="py-4 px-4 text-center text-xs font-semibold text-[#25272B]/75">
+                          <td className="py-4 px-4 text-center text-xs font-semibold text-[#1E1E1E]/75">
                             {item.lowStockThreshold}
                           </td>
                           <td className="py-4 px-4">
@@ -681,7 +681,7 @@ export function AdminInventoryPage() {
                               {badge.label}
                             </span>
                           </td>
-                          <td className="py-4 px-4 text-xs text-[#25272B]/70 whitespace-nowrap">
+                          <td className="py-4 px-4 text-xs text-[#1E1E1E]/70 whitespace-nowrap">
                             {formatDate(item.updatedAt)}
                           </td>
                           <td className="py-4 px-4">
@@ -705,7 +705,7 @@ export function AdminInventoryPage() {
                                   <button
                                     type="button"
                                     onClick={() => openThresholdModal(item)}
-                                    className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                                    className="px-2.5 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs font-bold text-[#1E1E1E] cursor-pointer"
                                   >
                                     Ngưỡng
                                   </button>
@@ -714,7 +714,7 @@ export function AdminInventoryPage() {
                               <button
                                 type="button"
                                 onClick={() => openLogsModal(item)}
-                                className="px-2.5 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#3457E5] cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs font-bold text-[#B83A2E] cursor-pointer"
                               >
                                 Lịch sử
                               </button>
@@ -728,15 +728,15 @@ export function AdminInventoryPage() {
               </div>
 
               {/* MOBILE & TABLET CARDS */}
-              <div className="lg:hidden divide-y divide-[#E8DFC9]">
+              <div className="lg:hidden divide-y divide-[#E8E1D8]">
                 {items.map((item) => {
                   const badge = getStockBadge(item)
                   return (
                     <div key={item.bookId} className="p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h3 className="font-bold text-[#25272B]">{item.title}</h3>
-                          <p className="font-mono text-xs text-[#25272B]/60">
+                          <h3 className="font-bold text-[#1E1E1E]">{item.title}</h3>
+                          <p className="font-mono text-xs text-[#1E1E1E]/60">
                             {item.isbn || `Book #${item.bookId}`} • {item.categoryName}
                           </p>
                         </div>
@@ -747,26 +747,26 @@ export function AdminInventoryPage() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 text-center bg-[#FFF8EF] p-2.5 rounded-xl border border-[#E8DFC9] text-xs">
+                      <div className="grid grid-cols-4 gap-2 text-center bg-[#FAF7F2] p-2.5 rounded-xl border border-[#E8E1D8] text-xs">
                         <div>
-                          <span className="block text-[10px] text-[#25272B]/55 uppercase font-bold">Thực tế</span>
-                          <span className="font-bold text-[#25272B]">{item.quantityOnHand}</span>
+                          <span className="block text-[10px] text-[#1E1E1E]/55 uppercase font-bold">Thực tế</span>
+                          <span className="font-bold text-[#1E1E1E]">{item.quantityOnHand}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] text-[#25272B]/55 uppercase font-bold">Đang giữ</span>
-                          <span className="font-bold text-[#25272B]">{item.quantityReserved}</span>
+                          <span className="block text-[10px] text-[#1E1E1E]/55 uppercase font-bold">Đang giữ</span>
+                          <span className="font-bold text-[#1E1E1E]">{item.quantityReserved}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] text-[#25272B]/55 uppercase font-bold">Khả dụng</span>
-                          <span className="font-black text-[#25272B]">{item.availableStock}</span>
+                          <span className="block text-[10px] text-[#1E1E1E]/55 uppercase font-bold">Khả dụng</span>
+                          <span className="font-black text-[#1E1E1E]">{item.availableStock}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] text-[#25272B]/55 uppercase font-bold">Ngưỡng</span>
-                          <span className="font-bold text-[#25272B]">{item.lowStockThreshold}</span>
+                          <span className="block text-[10px] text-[#1E1E1E]/55 uppercase font-bold">Ngưỡng</span>
+                          <span className="font-bold text-[#1E1E1E]">{item.lowStockThreshold}</span>
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-[#25272B]/60">
+                      <p className="text-[11px] text-[#1E1E1E]/60">
                         Cập nhật: {formatDate(item.updatedAt)}
                       </p>
 
@@ -790,7 +790,7 @@ export function AdminInventoryPage() {
                             <button
                               type="button"
                               onClick={() => openThresholdModal(item)}
-                              className="flex-1 py-2 px-3 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                              className="flex-1 py-2 px-3 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                             >
                               Ngưỡng
                             </button>
@@ -799,7 +799,7 @@ export function AdminInventoryPage() {
                         <button
                           type="button"
                           onClick={() => openLogsModal(item)}
-                          className="flex-1 py-2 px-3 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#3457E5] cursor-pointer"
+                          className="flex-1 py-2 px-3 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#B83A2E] cursor-pointer"
                         >
                           Lịch sử
                         </button>
@@ -817,18 +817,18 @@ export function AdminInventoryPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                 >
                   Trước
                 </button>
-                <span className="text-xs font-bold text-[#25272B]">
+                <span className="text-xs font-bold text-[#1E1E1E]">
                   Trang {page} / {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3.5 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                 >
                   Sau
                 </button>
@@ -846,17 +846,17 @@ export function AdminInventoryPage() {
           aria-modal="true"
           aria-labelledby="inventory-action-modal-title"
         >
-          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl">
+          <div className="w-full max-w-md bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="inventory-action-modal-title" className="text-xl font-black text-[#25272B]">
+                <h2 id="inventory-action-modal-title" className="text-xl font-black text-[#1E1E1E]">
                   {actionModal.type === 'import'
                     ? 'Nhập thêm hàng'
                     : actionModal.type === 'adjust'
                       ? 'Điều chỉnh tồn kho (Kiểm kê)'
                       : 'Cập nhật ngưỡng cảnh báo'}
                 </h2>
-                <p className="text-xs text-[#25272B]/70 mt-1 font-semibold">
+                <p className="text-xs text-[#1E1E1E]/70 mt-1 font-semibold">
                   {actionModal.item.title}
                 </p>
               </div>
@@ -864,25 +864,25 @@ export function AdminInventoryPage() {
                 type="button"
                 onClick={closeActionModal}
                 disabled={submitting}
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
                 aria-label="Đóng"
               >
                 ✕
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 bg-[#FFF8EF] p-3 rounded-2xl border border-[#E8DFC9] text-center text-xs">
+            <div className="grid grid-cols-3 gap-2 bg-[#FAF7F2] p-3 rounded-xl border border-[#E8E1D8] text-center text-xs">
               <div>
-                <span className="block text-[10px] font-bold uppercase text-[#25272B]/55">Thực tế</span>
-                <span className="font-bold text-[#25272B]">{actionModal.item.quantityOnHand}</span>
+                <span className="block text-[10px] font-bold uppercase text-[#1E1E1E]/55">Thực tế</span>
+                <span className="font-bold text-[#1E1E1E]">{actionModal.item.quantityOnHand}</span>
               </div>
               <div>
-                <span className="block text-[10px] font-bold uppercase text-[#25272B]/55">Đang giữ</span>
-                <span className="font-bold text-[#25272B]">{actionModal.item.quantityReserved}</span>
+                <span className="block text-[10px] font-bold uppercase text-[#1E1E1E]/55">Đang giữ</span>
+                <span className="font-bold text-[#1E1E1E]">{actionModal.item.quantityReserved}</span>
               </div>
               <div>
-                <span className="block text-[10px] font-bold uppercase text-[#25272B]/55">Khả dụng</span>
-                <span className="font-black text-[#25272B]">{actionModal.item.availableStock}</span>
+                <span className="block text-[10px] font-bold uppercase text-[#1E1E1E]/55">Khả dụng</span>
+                <span className="font-black text-[#1E1E1E]">{actionModal.item.availableStock}</span>
               </div>
             </div>
 
@@ -899,7 +899,7 @@ export function AdminInventoryPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="inventory-action-input"
-                  className="block text-xs font-bold uppercase text-[#25272B]/80"
+                  className="block text-xs font-bold uppercase text-[#1E1E1E]/80"
                 >
                   {actionModal.type === 'import'
                     ? 'Số lượng nhập thêm (> 0)'
@@ -918,7 +918,7 @@ export function AdminInventoryPage() {
                   }}
                   required
                   disabled={submitting}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                 />
               </div>
 
@@ -937,14 +937,14 @@ export function AdminInventoryPage() {
                   type="button"
                   onClick={closeActionModal}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   {submitting
                     ? 'Đang xử lý...'
@@ -968,20 +968,20 @@ export function AdminInventoryPage() {
           aria-modal="true"
           aria-labelledby="inventory-logs-modal-title"
         >
-          <div className="w-full max-w-3xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-3xl bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#3457E5]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#B83A2E]">
                   Lịch sử giao dịch kho
                 </span>
-                <h2 id="inventory-logs-modal-title" className="text-xl font-black text-[#25272B] mt-0.5">
+                <h2 id="inventory-logs-modal-title" className="text-xl font-black text-[#1E1E1E] mt-0.5">
                   {logsItem.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setLogsItem(null)}
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
                 aria-label="Đóng lịch sử"
               >
                 ✕
@@ -991,37 +991,37 @@ export function AdminInventoryPage() {
             {loadingLogs ? (
               <div className="space-y-3 animate-pulse">
                 {Array.from({ length: 4 }).map((_, idx) => (
-                  <div key={idx} className="h-10 rounded-xl bg-[#E8DFC9]/45" />
+                  <div key={idx} className="h-10 rounded-xl bg-[#E8E1D8]/45" />
                 ))}
               </div>
             ) : logsError ? (
               <div
                 role="alert"
-                className="rounded-2xl bg-[#F4775B]/15 border border-[#F4775B]/35 p-5 text-center space-y-3"
+                className="rounded-xl bg-[#F4775B]/15 border border-[#F4775B]/35 p-5 text-center space-y-3"
               >
                 <p className="text-xs font-semibold text-[#C0421F]">{logsError}</p>
                 <button
                   type="button"
                   onClick={() => void loadBookLogs(logsItem.bookId, logsPage)}
-                  className="px-4 py-2 rounded-xl bg-[#3457E5] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#F65D4E] text-white text-xs font-bold cursor-pointer"
                 >
                   Thử lại
                 </button>
               </div>
             ) : logs.length === 0 ? (
-              <div className="rounded-2xl border border-[#E8DFC9] bg-[#FFF8EF] p-8 text-center text-sm text-[#25272B]/70">
+              <div className="rounded-xl border border-[#E8E1D8] bg-[#FAF7F2] p-8 text-center text-sm text-[#1E1E1E]/70">
                 Cuốn sách này chưa có lịch sử biến động kho nào.
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="text-xs font-semibold text-[#25272B]/65">
+                <div className="text-xs font-semibold text-[#1E1E1E]/65">
                   Tổng số giao dịch: <strong>{logsTotalCount}</strong>
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-[#E8DFC9] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#E8E1D8] bg-white">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#E8DFC9] bg-[#FFF8EF] text-[11px] font-bold uppercase text-[#25272B]/65">
+                      <tr className="border-b border-[#E8E1D8] bg-[#FAF7F2] text-[11px] font-bold uppercase text-[#1E1E1E]/65">
                         <th className="py-3 px-3.5">Thời gian</th>
                         <th className="py-3 px-3.5">Loại</th>
                         <th className="py-3 px-3.5 text-center">Thay đổi</th>
@@ -1029,12 +1029,12 @@ export function AdminInventoryPage() {
                         <th className="py-3 px-3.5">Order ID</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E8DFC9]/70">
+                    <tbody className="divide-y divide-[#E8E1D8]/70">
                       {logs.map((log) => {
                         const reasonStyle = formatReasonLabel(log.reason)
                         return (
                           <tr key={log.id}>
-                            <td className="py-3 px-3.5 whitespace-nowrap text-[#25272B]/75">
+                            <td className="py-3 px-3.5 whitespace-nowrap text-[#1E1E1E]/75">
                               {formatDate(log.createdAt)}
                             </td>
                             <td className="py-3 px-3.5">
@@ -1051,10 +1051,10 @@ export function AdminInventoryPage() {
                             >
                               {log.changeQty > 0 ? `+${log.changeQty}` : log.changeQty}
                             </td>
-                            <td className="py-3 px-3.5 text-[#25272B]">
+                            <td className="py-3 px-3.5 text-[#1E1E1E]">
                               {log.createdByName || log.createdByEmail || (log.createdBy ? `User #${log.createdBy}` : 'Hệ thống')}
                             </td>
-                            <td className="py-3 px-3.5 font-mono text-[#25272B]/70">
+                            <td className="py-3 px-3.5 font-mono text-[#1E1E1E]/70">
                               {log.orderId !== null ? `#${log.orderId}` : '—'}
                             </td>
                           </tr>
@@ -1070,18 +1070,18 @@ export function AdminInventoryPage() {
                       type="button"
                       disabled={logsPage <= 1 || loadingLogs}
                       onClick={() => void loadBookLogs(logsItem.bookId, logsPage - 1)}
-                      className="px-3 py-1.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                     >
                       Trước
                     </button>
-                    <span className="text-xs font-bold text-[#25272B]">
+                    <span className="text-xs font-bold text-[#1E1E1E]">
                       Trang {logsPage} / {logsTotalPages}
                     </span>
                     <button
                       type="button"
                       disabled={logsPage >= logsTotalPages || loadingLogs}
                       onClick={() => void loadBookLogs(logsItem.bookId, logsPage + 1)}
-                      className="px-3 py-1.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold disabled:opacity-45 cursor-pointer"
                     >
                       Sau
                     </button>
@@ -1094,7 +1094,7 @@ export function AdminInventoryPage() {
               <button
                 type="button"
                 onClick={() => setLogsItem(null)}
-                className="px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#F65D4E] text-white text-xs font-bold cursor-pointer"
               >
                 Đóng
               </button>

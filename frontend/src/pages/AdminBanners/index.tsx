@@ -230,17 +230,17 @@ export function AdminBannersPage() {
   const activeCount = banners.filter((b) => b.isActive).length
 
   return (
-    <main className="flex-1 bg-[#FAF6EE] py-8 px-4 sm:px-6 lg:px-8">
+    <main className="flex-1 p-4 sm:p-6 lg:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#B63A2E]">
               Quản trị nội dung trang chủ
             </p>
-            <h1 className="text-2xl sm:text-3xl font-black text-[#25272B] mt-1">
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1E1E1E] mt-1">
               Quản lý Banner Hero
             </h1>
-            <p className="text-sm text-[#25272B]/70 mt-1">
+            <p className="text-sm text-[#1E1E1E]/70 mt-1">
               Thay đổi ảnh sách nổi bật, tiêu đề và nút điều hướng ở thanh trượt
               đầu trang chủ. Khi không có banner nào bật, hệ thống tự dùng 3
               banner mặc định.
@@ -249,18 +249,18 @@ export function AdminBannersPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer"
           >
             + Thêm banner mới
           </button>
         </div>
 
-        <div className="rounded-2xl border border-[#E8DFC9] bg-[#FFFDF9] px-4 py-3 text-xs text-[#25272B]/80 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-xl border border-[#E8E1D8] bg-white px-4 py-3 text-xs text-[#1E1E1E]/80 flex flex-wrap items-center justify-between gap-2">
           <span>
             Tổng số slide: <strong>{banners.length}</strong> • Đang hiển thị:{' '}
             <strong>{activeCount}</strong>
           </span>
-          <a href="#/" className="font-bold text-[#3457E5] hover:underline">
+          <a href="#/" className="font-bold text-[#B83A2E] hover:underline">
             Xem thử trên trang chủ →
           </a>
         </div>
@@ -268,7 +268,7 @@ export function AdminBannersPage() {
         {message && (
           <div
             role="status"
-            className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
               message.type === 'success'
                 ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]'
                 : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
@@ -279,22 +279,22 @@ export function AdminBannersPage() {
         )}
 
         {loading ? (
-          <div className="rounded-2xl border border-[#E8DFC9] bg-white p-10 text-center text-sm text-[#25272B]/65">
+          <div className="rounded-xl border border-[#E8E1D8] bg-white p-10 text-center text-sm text-[#1E1E1E]/65">
             Đang tải danh sách banner...
           </div>
         ) : banners.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#D8CBB2] bg-[#FFFDF9] p-10 text-center space-y-3">
-            <p className="text-base font-bold text-[#25272B]">
+          <div className="rounded-xl border border-dashed border-[#D8CBB2] bg-white p-10 text-center space-y-3">
+            <p className="text-base font-bold text-[#1E1E1E]">
               Chưa có banner tùy chỉnh nào
             </p>
-            <p className="text-sm text-[#25272B]/70 max-w-lg mx-auto">
+            <p className="text-sm text-[#1E1E1E]/70 max-w-lg mx-auto">
               Trang chủ hiện đang hiển thị 3 slide mặc định. Nhấn nút bên dưới
               để tải ảnh sách nổi bật của riêng bạn lên banner.
             </p>
             <button
               type="button"
               onClick={openCreate}
-              className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer"
             >
               + Tạo banner đầu tiên
             </button>
@@ -304,20 +304,20 @@ export function AdminBannersPage() {
             {banners.map((banner) => (
               <article
                 key={banner.id}
-                className="rounded-2xl border border-[#E8DFC9] bg-[#FFFDF9] overflow-hidden flex flex-col"
+                className="rounded-xl border border-[#E8E1D8] bg-white overflow-hidden flex flex-col"
               >
-                <div className="bg-[#FAF2E7] border-b border-[#E8DFC9] p-4 flex items-center justify-between gap-4 min-h-[160px]">
+                <div className="bg-[#F6EDE0] border-b border-[#E8E1D8] p-4 flex items-center justify-between gap-4 min-h-[160px]">
                   <div className="space-y-1 min-w-0">
                     {banner.eyebrow && (
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#B63A2E]">
                         {banner.eyebrow}
                       </p>
                     )}
-                    <h2 className="text-base font-black text-[#25272B] whitespace-pre-line line-clamp-2">
+                    <h2 className="text-base font-black text-[#1E1E1E] whitespace-pre-line line-clamp-2">
                       {banner.title}
                     </h2>
                     {banner.subtitle && (
-                      <p className="text-xs text-[#25272B]/70 line-clamp-2">
+                      <p className="text-xs text-[#1E1E1E]/70 line-clamp-2">
                         {banner.subtitle}
                       </p>
                     )}
@@ -325,12 +325,12 @@ export function AdminBannersPage() {
                   <img
                     src={resolveMediaUrl(banner.imageUrl)}
                     alt={banner.title}
-                    className="h-28 w-28 object-contain shrink-0 bg-white/70 border border-[#E8DFC9] p-1"
+                    className="h-28 w-28 object-contain shrink-0 bg-white/70 border border-[#E8E1D8] p-1"
                   />
                 </div>
 
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#25272B]/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#1E1E1E]/70">
                     <span>
                       Thứ tự: <strong>#{banner.displayOrder}</strong> • Nút:{' '}
                       <strong>{banner.ctaLabel || 'Mua ngay'}</strong> (
@@ -343,7 +343,7 @@ export function AdminBannersPage() {
                       className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                         banner.isActive
                           ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                          : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                          : 'bg-slate-100 text-[#1E1E1E]/60 border-[#E8E1D8]'
                       }`}
                     >
                       {banner.isActive ? 'Đang bật' : 'Đang ẩn'}
@@ -355,7 +355,7 @@ export function AdminBannersPage() {
                       type="button"
                       onClick={() => openEdit(banner)}
                       disabled={busyId === banner.id}
-                      className="px-3 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs font-bold text-[#1E1E1E] cursor-pointer"
                     >
                       Sửa
                     </button>
@@ -363,7 +363,7 @@ export function AdminBannersPage() {
                       type="button"
                       onClick={() => void handleToggle(banner)}
                       disabled={busyId === banner.id}
-                      className="px-3 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs font-bold text-[#25272B] cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs font-bold text-[#1E1E1E] cursor-pointer"
                     >
                       {banner.isActive ? 'Ẩn' : 'Bật'}
                     </button>
@@ -391,11 +391,11 @@ export function AdminBannersPage() {
           aria-modal="true"
           aria-labelledby="banner-modal-title"
         >
-          <div className="w-full max-w-2xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2
                 id="banner-modal-title"
-                className="text-xl font-black text-[#25272B]"
+                className="text-xl font-black text-[#1E1E1E]"
               >
                 {editingId ? 'Chỉnh sửa banner' : 'Thêm banner trang chủ mới'}
               </h2>
@@ -404,7 +404,7 @@ export function AdminBannersPage() {
                 onClick={() => setModalOpen(false)}
                 disabled={saving}
                 aria-label="Đóng"
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
               >
                 ✕
               </button>
@@ -413,7 +413,7 @@ export function AdminBannersPage() {
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Nhãn phụ (Eyebrow)
                   </label>
                   <input
@@ -424,12 +424,12 @@ export function AdminBannersPage() {
                       setForm({ ...form, eyebrow: e.target.value })
                     }
                     placeholder="VD: SÁCH NỔI BẬT THÁNG NÀY"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Thứ tự hiển thị
                   </label>
                   <input
@@ -443,12 +443,12 @@ export function AdminBannersPage() {
                         displayOrder: Number(e.target.value) || 0,
                       })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Tiêu đề chính <span className="text-[#F4775B]">*</span>
                   </label>
                   <textarea
@@ -460,12 +460,12 @@ export function AdminBannersPage() {
                       setForm({ ...form, title: e.target.value })
                     }
                     placeholder="VD: Top 10 Sách Hay&#10;Nhất Để Bắt Đầu Năm Mới"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Mô tả ngắn
                   </label>
                   <textarea
@@ -475,12 +475,12 @@ export function AdminBannersPage() {
                     onChange={(e) =>
                       setForm({ ...form, subtitle: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-2">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Ảnh Banner <span className="text-[#F4775B]">*</span>
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
@@ -493,9 +493,9 @@ export function AdminBannersPage() {
                         setForm({ ...form, imageUrl: e.target.value })
                       }
                       placeholder="Tải ảnh lên hoặc dán đường dẫn ảnh..."
-                      className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                      className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                     />
-                    <label className="px-4 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer shrink-0">
+                    <label className="px-4 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer shrink-0">
                       {uploading ? 'Đang tải lên...' : 'Tải ảnh lên'}
                       <input
                         type="file"
@@ -511,7 +511,7 @@ export function AdminBannersPage() {
                     </label>
                   </div>
                   {form.imageUrl && (
-                    <div className="rounded-xl border border-[#E8DFC9] bg-[#FAF2E7] p-3 flex justify-center">
+                    <div className="rounded-xl border border-[#E8E1D8] bg-[#F6EDE0] p-3 flex justify-center">
                       <img
                         src={resolveMediaUrl(form.imageUrl)}
                         alt="Xem trước ảnh banner"
@@ -522,7 +522,7 @@ export function AdminBannersPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Nhãn nút hành động (CTA)
                   </label>
                   <input
@@ -533,12 +533,12 @@ export function AdminBannersPage() {
                       setForm({ ...form, ctaLabel: e.target.value })
                     }
                     placeholder="Mua ngay"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase text-[#25272B]/80">
+                  <label className="block text-xs font-bold uppercase text-[#1E1E1E]/80">
                     Đường dẫn khi nhấn nút
                   </label>
                   <input
@@ -549,12 +549,12 @@ export function AdminBannersPage() {
                       setForm({ ...form, ctaLink: e.target.value })
                     }
                     placeholder="#/books hoặc #/books/1"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-bold text-[#25272B] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1E1E1E] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.isActive}
@@ -572,14 +572,14 @@ export function AdminBannersPage() {
                   type="button"
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={saving || uploading}
-                  className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Tạo banner'}
                 </button>
@@ -597,15 +597,15 @@ export function AdminBannersPage() {
           aria-modal="true"
           aria-labelledby="delete-banner-title"
         >
-          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 space-y-5 shadow-xl">
+          <div className="w-full max-w-md bg-white rounded-xl border border-[#E8E1D8] p-6 space-y-5 shadow-xl">
             <div className="space-y-2">
               <h2
                 id="delete-banner-title"
-                className="text-lg font-black text-[#25272B]"
+                className="text-lg font-black text-[#1E1E1E]"
               >
                 Xác nhận xóa banner
               </h2>
-              <p className="text-sm text-[#25272B]/75">
+              <p className="text-sm text-[#1E1E1E]/75">
                 Bạn có chắc chắn muốn xóa banner{' '}
                 <strong>&ldquo;{confirmDelete.title}&rdquo;</strong> không?
               </p>
@@ -615,7 +615,7 @@ export function AdminBannersPage() {
                 type="button"
                 onClick={() => setConfirmDelete(null)}
                 disabled={busyId === confirmDelete.id}
-                className="px-4 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
               >
                 Hủy
               </button>

@@ -14,7 +14,7 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
     <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block text-xs font-medium tracking-wide text-[#1A1A1A]"
+        className="block text-xs font-semibold text-[#1E1E1E]"
       >
         {label}
       </label>
@@ -24,10 +24,10 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
           name={id}
           type={visible ? 'text' : 'password'}
           autoComplete={id.includes('login') ? 'current-password' : 'new-password'}
-          className={`w-full px-3.5 py-3 pr-11 rounded-none border text-sm text-[#1A1A1A] bg-[#FAF9F6] placeholder:text-[#8C8880] focus:outline-hidden focus:bg-white transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
+          className={`w-full px-3.5 py-2.5 pr-11 rounded-xl border text-sm text-[#1E1E1E] bg-[#FAF7F2] placeholder:text-[#8C847A] focus:outline-hidden focus:bg-white transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
             error
-              ? 'border-[#B9382C] focus:border-[#B9382C]'
-              : 'border-[#D8D4CC] focus:border-[#1F4E3D]'
+              ? 'border-[#B83A2E] focus:border-[#B83A2E]'
+              : 'border-[#E8E1D8] focus:border-[#F65D4E]'
           }`}
           aria-invalid={error ? 'true' : 'false'}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -37,7 +37,7 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#7A776F] hover:text-[#1A1A1A] transition-colors cursor-pointer"
+          className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#666666] hover:text-[#1E1E1E] transition-colors cursor-pointer"
           tabIndex={-1}
         >
           {visible ? (
@@ -73,7 +73,7 @@ export function PasswordInput({ id, label, error, ...rest }: PasswordInputProps)
         </button>
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-[#B9382C] leading-snug">
+        <p id={`${id}-error`} role="alert" className="text-xs text-[#B83A2E] leading-snug">
           {error}
         </p>
       )}

@@ -238,11 +238,11 @@ export function AdminCategoriesPage() {
   // 1. Auth Loading State
   if (authStatus === 'loading' || authStatus === 'unauthenticated') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-10 text-center space-y-3 animate-pulse">
-            <div className="h-6 w-48 mx-auto rounded bg-[#E8DFC9]/60" />
-            <div className="h-4 w-72 mx-auto rounded bg-[#E8DFC9]/40" />
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-10 text-center space-y-3 animate-pulse">
+            <div className="h-6 w-48 mx-auto rounded bg-[#E8E1D8]/60" />
+            <div className="h-4 w-72 mx-auto rounded bg-[#E8E1D8]/40" />
           </div>
         </div>
       </main>
@@ -252,18 +252,18 @@ export function AdminCategoriesPage() {
   // 2. Auth Error State
   if (authStatus === 'error') {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4">
-            <h1 className="text-xl font-black text-[#25272B]">
+          <div className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4">
+            <h1 className="text-xl font-black text-[#1E1E1E]">
               Không thể xác minh phiên đăng nhập
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               Vui lòng kiểm tra kết nối tới máy chủ backend và tải lại trang.
             </p>
             <a
-              href="#/discover"
-              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#3457E5] text-white text-xs font-bold"
+              href="#/"
+              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#F65D4E] text-white text-xs font-bold"
             >
               Về trang chủ
             </a>
@@ -276,10 +276,10 @@ export function AdminCategoriesPage() {
   // 3. Forbidden State (Customer / Staff)
   if (!isAdmin) {
     return (
-      <main className="flex-1 w-full bg-[#FFF8EF] py-16 sm:py-24">
+      <main className="flex-1 w-full bg-[#FAF7F2] py-16 sm:py-24">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-[#FFFDF9] rounded-3xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#F4775B]/10 border border-[#F4775B]/25 flex items-center justify-center text-[#C0421F]">
+          <div className="bg-white rounded-xl border border-[#F4775B]/35 p-8 sm:p-10 text-center space-y-5 shadow-xs">
+            <div className="w-16 h-16 mx-auto rounded-xl bg-[#F4775B]/10 border border-[#F4775B]/25 flex items-center justify-center text-[#C0421F]">
               <svg
                 className="w-8 h-8"
                 viewBox="0 0 24 24"
@@ -298,10 +298,10 @@ export function AdminCategoriesPage() {
               <p className="text-xs font-bold uppercase tracking-widest text-[#F4775B]">
                 403 • ACCESS DENIED
               </p>
-              <h1 className="text-2xl sm:text-3xl font-black text-[#25272B]">
+              <h1 className="text-2xl sm:text-3xl font-black text-[#1E1E1E]">
                 Không đủ quyền truy cập
               </h1>
-              <p className="text-sm text-[#25272B]/70 leading-relaxed">
+              <p className="text-sm text-[#1E1E1E]/70 leading-relaxed">
                 Trang quản trị danh mục chỉ dành cho tài khoản có vai trò{' '}
                 <span className="font-bold text-[#7C3AED]">Admin</span>. Tài khoản hiện tại của
                 bạn ({user?.role}) không được phép thực hiện thao tác này.
@@ -309,8 +309,8 @@ export function AdminCategoriesPage() {
             </div>
             <div className="pt-2">
               <a
-                href="#/discover"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-sm font-bold transition-colors"
+                href="#/"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-sm font-bold transition-colors"
               >
                 Quay về trang chủ
               </a>
@@ -322,7 +322,7 @@ export function AdminCategoriesPage() {
   }
 
   return (
-    <main className="flex-1 w-full bg-[#FFF8EF] py-10 sm:py-14">
+    <main className="flex-1 w-full bg-[#FAF7F2] py-10 sm:py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         {/* HEADER ROW */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -333,10 +333,10 @@ export function AdminCategoriesPage() {
                 ADMIN PORTAL • QUẢN TRỊ DANH MỤC
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#25272B] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1E1E] tracking-tight">
               Quản lý danh mục sách
             </h1>
-            <p className="text-sm text-[#25272B]/70">
+            <p className="text-sm text-[#1E1E1E]/70">
               Xem, tạo mới, chỉnh sửa tên/slug và bật hoặc tắt trạng thái hiển thị trên cửa hàng.
             </p>
           </div>
@@ -346,14 +346,14 @@ export function AdminCategoriesPage() {
               type="button"
               onClick={fetchCategories}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white hover:border-[#3457E5] text-xs sm:text-sm font-semibold text-[#25272B] transition-colors disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white hover:border-[#F65D4E] text-xs sm:text-sm font-semibold text-[#1E1E1E] transition-colors disabled:opacity-50 cursor-pointer"
             >
               Làm mới
             </button>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
             >
               <svg
                 className="w-4 h-4"
@@ -377,7 +377,7 @@ export function AdminCategoriesPage() {
         {feedback && (
           <div
             role="status"
-            className={`rounded-2xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
+            className={`rounded-xl border px-4 py-3.5 text-sm font-semibold flex items-center justify-between gap-3 ${
               feedback.type === 'success'
                 ? 'bg-[#B9DDCC]/35 border-[#2D6A4F]/30 text-[#1B4332]'
                 : 'bg-[#F4775B]/15 border-[#F4775B]/35 text-[#C0421F]'
@@ -397,49 +397,49 @@ export function AdminCategoriesPage() {
 
         {/* CONTENT AREA */}
         {loading ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-6 space-y-4 animate-pulse">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-6 space-y-4 animate-pulse">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-12 rounded-xl bg-[#E8DFC9]/45" />
+              <div key={i} className="h-12 rounded-xl bg-[#E8E1D8]/45" />
             ))}
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="bg-[#FFFDF9] rounded-2xl border border-[#F4775B]/40 p-8 text-center space-y-4"
+            className="bg-white rounded-xl border border-[#F4775B]/40 p-8 text-center space-y-4"
           >
-            <h2 className="text-lg font-bold text-[#25272B]">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">
               Không thể tải danh sách danh mục
             </h2>
-            <p className="text-sm text-[#25272B]/70">{loadError}</p>
+            <p className="text-sm text-[#1E1E1E]/70">{loadError}</p>
             <button
               type="button"
               onClick={fetchCategories}
-              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Thử lại
             </button>
           </div>
         ) : categories.length === 0 ? (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] p-12 text-center space-y-4">
-            <h2 className="text-lg font-bold text-[#25272B]">Chưa có danh mục nào</h2>
-            <p className="text-sm text-[#25272B]/65">
-              Hãy tạo danh mục đầu tiên để bắt đầu phân loại sách trên BOOKLY.
+          <div className="bg-white rounded-xl border border-[#E8E1D8] p-12 text-center space-y-4">
+            <h2 className="text-lg font-bold text-[#1E1E1E]">Chưa có danh mục nào</h2>
+            <p className="text-sm text-[#1E1E1E]/65">
+              Hãy tạo danh mục đầu tiên để bắt đầu phân loại sách trên BooKory.
             </p>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               + Tạo danh mục mới
             </button>
           </div>
         ) : (
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8DFC9] overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-xl border border-[#E8E1D8] overflow-hidden shadow-2xs">
             {/* DESKTOP TABLE */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E8DFC9] bg-[#FFF8EF]/70 text-xs font-bold uppercase tracking-wider text-[#25272B]/65">
+                  <tr className="border-b border-[#E8E1D8] bg-[#FAF7F2]/70 text-xs font-bold uppercase tracking-wider text-[#1E1E1E]/65">
                     <th className="py-3.5 px-5">Tên danh mục</th>
                     <th className="py-3.5 px-5">Slug</th>
                     <th className="py-3.5 px-5">Trạng thái</th>
@@ -448,14 +448,14 @@ export function AdminCategoriesPage() {
                     <th className="py-3.5 px-5 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8DFC9]/70 text-sm">
+                <tbody className="divide-y divide-[#E8E1D8]/70 text-sm">
                   {categories.map((cat) => (
                     <tr
                       key={cat.id}
-                      className="hover:bg-[#FFF8EF]/50 transition-colors"
+                      className="hover:bg-[#FAF7F2]/50 transition-colors"
                     >
-                      <td className="py-4 px-5 font-bold text-[#25272B]">{cat.name}</td>
-                      <td className="py-4 px-5 font-mono text-xs text-[#25272B]/70">
+                      <td className="py-4 px-5 font-bold text-[#1E1E1E]">{cat.name}</td>
+                      <td className="py-4 px-5 font-mono text-xs text-[#1E1E1E]/70">
                         {cat.slug}
                       </td>
                       <td className="py-4 px-5">
@@ -463,7 +463,7 @@ export function AdminCategoriesPage() {
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
                             cat.isActive
                               ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                              : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                              : 'bg-slate-100 text-[#1E1E1E]/60 border-[#E8E1D8]'
                           }`}
                         >
                           <span
@@ -474,10 +474,10 @@ export function AdminCategoriesPage() {
                           {cat.isActive ? 'Đang hoạt động' : 'Đã ẩn'}
                         </span>
                       </td>
-                      <td className="py-4 px-5 text-center font-semibold text-[#25272B]">
+                      <td className="py-4 px-5 text-center font-semibold text-[#1E1E1E]">
                         {cat.booksCount}
                       </td>
-                      <td className="py-4 px-5 text-xs text-[#25272B]/70">
+                      <td className="py-4 px-5 text-xs text-[#1E1E1E]/70">
                         {formatDate(cat.createdAt)}
                       </td>
                       <td className="py-4 px-5">
@@ -486,7 +486,7 @@ export function AdminCategoriesPage() {
                             type="button"
                             onClick={() => openEditModal(cat)}
                             disabled={togglingId === cat.id}
-                            className="px-3 py-1.5 rounded-lg border border-[#E8DFC9] bg-white hover:border-[#3457E5] hover:text-[#3457E5] text-xs font-bold text-[#25272B] transition-colors disabled:opacity-50 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg border border-[#E8E1D8] bg-white hover:border-[#F65D4E] hover:text-[#B83A2E] text-xs font-bold text-[#1E1E1E] transition-colors disabled:opacity-50 cursor-pointer"
                           >
                             Sửa
                           </button>
@@ -515,25 +515,25 @@ export function AdminCategoriesPage() {
             </div>
 
             {/* MOBILE CARDS */}
-            <div className="md:hidden divide-y divide-[#E8DFC9]">
+            <div className="md:hidden divide-y divide-[#E8E1D8]">
               {categories.map((cat) => (
                 <div key={cat.id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-[#25272B]">{cat.name}</h3>
-                      <p className="font-mono text-xs text-[#25272B]/60 mt-0.5">{cat.slug}</p>
+                      <h3 className="font-bold text-[#1E1E1E]">{cat.name}</h3>
+                      <p className="font-mono text-xs text-[#1E1E1E]/60 mt-0.5">{cat.slug}</p>
                     </div>
                     <span
                       className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                         cat.isActive
                           ? 'bg-[#B9DDCC]/40 text-[#1B4332] border-[#2D6A4F]/25'
-                          : 'bg-slate-100 text-[#25272B]/60 border-[#E8DFC9]'
+                          : 'bg-slate-100 text-[#1E1E1E]/60 border-[#E8E1D8]'
                       }`}
                     >
                       {cat.isActive ? 'Đang hoạt động' : 'Đã ẩn'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-[#25272B]/65">
+                  <div className="flex items-center justify-between text-xs text-[#1E1E1E]/65">
                     <span>Số sách: {cat.booksCount}</span>
                     <span>{formatDate(cat.createdAt)}</span>
                   </div>
@@ -542,7 +542,7 @@ export function AdminCategoriesPage() {
                       type="button"
                       onClick={() => openEditModal(cat)}
                       disabled={togglingId === cat.id}
-                      className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                      className="flex-1 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
                     >
                       Sửa
                     </button>
@@ -578,16 +578,16 @@ export function AdminCategoriesPage() {
           aria-modal="true"
           aria-labelledby="category-modal-title"
         >
-          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl">
+          <div className="w-full max-w-md bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 id="category-modal-title" className="text-xl font-black text-[#25272B]">
+              <h2 id="category-modal-title" className="text-xl font-black text-[#1E1E1E]">
                 {modalMode.type === 'create' ? 'Tạo danh mục mới' : 'Chỉnh sửa danh mục'}
               </h2>
               <button
                 type="button"
                 onClick={closeModal}
                 disabled={submitting}
-                className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] hover:bg-[#FFF8EF] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] hover:bg-[#FAF7F2] cursor-pointer"
                 aria-label="Đóng"
               >
                 ✕
@@ -607,7 +607,7 @@ export function AdminCategoriesPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="category-name-input"
-                  className="block text-xs font-bold uppercase tracking-wider text-[#25272B]/80"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#1E1E1E]/80"
                 >
                   Tên danh mục <span className="text-[#F4775B]">*</span>
                 </label>
@@ -618,7 +618,7 @@ export function AdminCategoriesPage() {
                   onChange={(e) => setFormName(e.target.value)}
                   maxLength={150}
                   placeholder="Ví dụ: Văn học & Tiểu thuyết"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] focus:outline-hidden focus:border-[#3457E5] focus:ring-2 focus:ring-[#3457E5]/15"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E] focus:ring-2 focus:ring-[#3457E5]/15"
                   required
                 />
               </div>
@@ -626,7 +626,7 @@ export function AdminCategoriesPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="category-slug-input"
-                  className="block text-xs font-bold uppercase tracking-wider text-[#25272B]/80"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#1E1E1E]/80"
                 >
                   Slug URL {modalMode.type === 'edit' && <span className="text-[#F4775B]">*</span>}
                 </label>
@@ -641,11 +641,11 @@ export function AdminCategoriesPage() {
                       ? 'Để trống để hệ thống tự sinh từ tên'
                       : 'Ví dụ: van-hoc-tieu-thuyet'
                   }
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm font-mono text-[#25272B] focus:outline-hidden focus:border-[#3457E5] focus:ring-2 focus:ring-[#3457E5]/15"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8E1D8] text-sm font-mono text-[#1E1E1E] focus:outline-hidden focus:border-[#F65D4E] focus:ring-2 focus:ring-[#3457E5]/15"
                   required={modalMode.type === 'edit'}
                 />
                 {modalMode.type === 'create' && (
-                  <p className="text-[11px] text-[#25272B]/55">
+                  <p className="text-[11px] text-[#1E1E1E]/55">
                     Nếu bỏ trống, backend sẽ tự động chuẩn hóa tiếng Việt thành slug hợp lệ.
                   </p>
                 )}
@@ -656,14 +656,14 @@ export function AdminCategoriesPage() {
                   type="button"
                   onClick={closeModal}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] hover:border-[#25272B]/40 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] hover:border-[#25272B]/40 cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {submitting
                     ? 'Đang lưu...'
@@ -685,14 +685,14 @@ export function AdminCategoriesPage() {
           aria-modal="true"
           aria-labelledby="confirm-deactivate-title"
         >
-          <div className="w-full max-w-md bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl">
+          <div className="w-full max-w-md bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl">
             <div className="space-y-2">
-              <h2 id="confirm-deactivate-title" className="text-lg font-black text-[#25272B]">
+              <h2 id="confirm-deactivate-title" className="text-lg font-black text-[#1E1E1E]">
                 Xác nhận tắt danh mục
               </h2>
-              <p className="text-sm text-[#25272B]/75 leading-relaxed">
+              <p className="text-sm text-[#1E1E1E]/75 leading-relaxed">
                 Bạn có chắc chắn muốn ẩn danh mục{' '}
-                <span className="font-bold text-[#25272B]">"{confirmDeactivate.name}"</span> khỏi
+                <span className="font-bold text-[#1E1E1E]">"{confirmDeactivate.name}"</span> khỏi
                 cửa hàng không? Dữ liệu vẫn được giữ lại và có thể kích hoạt lại bất cứ lúc nào.
               </p>
             </div>
@@ -701,7 +701,7 @@ export function AdminCategoriesPage() {
                 type="button"
                 onClick={() => setConfirmDeactivate(null)}
                 disabled={togglingId === confirmDeactivate.id}
-                className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
               >
                 Hủy
               </button>

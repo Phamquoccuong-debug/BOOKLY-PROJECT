@@ -258,7 +258,7 @@ export function CheckoutPage() {
                     onChange={() => setMethod('VNPAY')}
                     name="paymentMethod"
                   />
-                  VNPay (mô phỏng)
+                  Thanh toán qua VNPAY
                 </label>
               </section>
             </div>
