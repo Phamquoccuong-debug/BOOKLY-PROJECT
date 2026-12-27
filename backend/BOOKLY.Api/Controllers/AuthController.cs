@@ -1,3 +1,4 @@
+using BOOKLY.Api.Constants;
 using BOOKLY.Api.Data;
 using BOOKLY.Api.DTOs.Auth;
 using BOOKLY.Api.Entities;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BOOKLY.Api.Controllers;
 
@@ -56,6 +58,7 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("register")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register([FromBody] RegisterDto dto)
     {
         if (!ModelState.IsValid)
@@ -168,6 +171,7 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
         if (!ModelState.IsValid)

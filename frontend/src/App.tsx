@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Header } from './components/layout/Header'
 import { Footer } from './components/layout/Footer'
-import { AdminLayout, type AdminRouteName } from './components/layout/AdminLayout'
+import type { AdminRouteName } from './components/layout/AdminLayout'
 import { Home, ReadingPage } from './pages/Home'
 import { BooksPage } from './pages/Books'
 import { BookDetailPage } from './pages/BookDetail'
@@ -15,14 +15,49 @@ import { FavoritesContent } from './pages/Account/FavoritesContent'
 import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
-import { AdminCategoriesPage } from './pages/AdminCategories'
-import { AdminBooksPage } from './pages/AdminBooks'
-import { AdminInventoryPage } from './pages/AdminInventory'
-import { AdminOrdersPage } from './pages/AdminOrders'
-import { AdminSettingsPage } from './pages/AdminSettings'
-import { AdminPromotionsPage } from './pages/AdminPromotions'
-import { AdminBannersPage } from './pages/AdminBanners'
-import { AdminDashboardPage } from './pages/AdminDashboard'
+
+const AdminLayout = lazy(() =>
+  import('./components/layout/AdminLayout').then((m) => ({
+    default: m.AdminLayout,
+  })),
+)
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboard').then((m) => ({
+    default: m.AdminDashboardPage,
+  })),
+)
+const AdminCategoriesPage = lazy(() =>
+  import('./pages/AdminCategories').then((m) => ({
+    default: m.AdminCategoriesPage,
+  })),
+)
+const AdminBooksPage = lazy(() =>
+  import('./pages/AdminBooks').then((m) => ({ default: m.AdminBooksPage })),
+)
+const AdminInventoryPage = lazy(() =>
+  import('./pages/AdminInventory').then((m) => ({
+    default: m.AdminInventoryPage,
+  })),
+)
+const AdminOrdersPage = lazy(() =>
+  import('./pages/AdminOrders').then((m) => ({ default: m.AdminOrdersPage })),
+)
+const AdminSettingsPage = lazy(() =>
+  import('./pages/AdminSettings').then((m) => ({
+    default: m.AdminSettingsPage,
+  })),
+)
+const AdminPromotionsPage = lazy(() =>
+  import('./pages/AdminPromotions').then((m) => ({
+    default: m.AdminPromotionsPage,
+  })),
+)
+const AdminBannersPage = lazy(() =>
+  import('./pages/AdminBanners').then((m) => ({ default: m.AdminBannersPage })),
+)
+const AdminUsersPage = lazy(() =>
+  import('./pages/AdminUsers').then((m) => ({ default: m.AdminUsersPage })),
+)
 
 type AppRoute =
   | { name: 'home' }
@@ -52,10 +87,12 @@ type AppRoute =
   | { name: 'admin-settings' }
   | { name: 'admin-promotions' }
   | { name: 'admin-banners' }
+  | { name: 'admin-users' }
 
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
-  if (hash === '#/admin/promotions') return { name: 'admin-promotions' }
+  if (hash === '#/admin/promotions' || hash === '#admin/promotions')
+    return { name: 'admin-promotions' }
   if (
     hash === '#admin' ||
     hash === '#/admin' ||
@@ -66,6 +103,8 @@ function parseHashRoute(hashString: string): AppRoute {
   }
   if (hash === '#admin/banners' || hash === '#/admin/banners')
     return { name: 'admin-banners' }
+  if (hash === '#admin/users' || hash === '#/admin/users')
+    return { name: 'admin-users' }
   if (hash === '#/reading') return { name: 'reading' }
   if (hash === '#/offers') return { name: 'offers' }
   if (hash === '#/favorites') return { name: 'favorites' }
@@ -159,6 +198,14 @@ function parseHashRoute(hashString: string): AppRoute {
   return { name: 'home' }
 }
 
+function AdminChunkFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2] text-sm text-[#666666]">
+      Đang tải khu vực quản trị...
+    </div>
+  )
+}
+
 function App() {
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
     parseHashRoute(window.location.hash),
@@ -189,25 +236,29 @@ function App() {
             {!isAuthRoute && !isAdminRoute && <Header />}
 
             {isAdminRoute ? (
-              <AdminLayout activeRoute={currentRoute.name as AdminRouteName}>
-                {currentRoute.name === 'admin-dashboard' ? (
-                  <AdminDashboardPage />
-                ) : currentRoute.name === 'admin-categories' ? (
-                  <AdminCategoriesPage />
-                ) : currentRoute.name === 'admin-books' ? (
-                  <AdminBooksPage />
-                ) : currentRoute.name === 'admin-inventory' ? (
-                  <AdminInventoryPage />
-                ) : currentRoute.name === 'admin-orders' ? (
-                  <AdminOrdersPage />
-                ) : currentRoute.name === 'admin-settings' ? (
-                  <AdminSettingsPage />
-                ) : currentRoute.name === 'admin-promotions' ? (
-                  <AdminPromotionsPage />
-                ) : (
-                  <AdminBannersPage />
-                )}
-              </AdminLayout>
+              <Suspense fallback={<AdminChunkFallback />}>
+                <AdminLayout activeRoute={currentRoute.name as AdminRouteName}>
+                  {currentRoute.name === 'admin-dashboard' ? (
+                    <AdminDashboardPage />
+                  ) : currentRoute.name === 'admin-categories' ? (
+                    <AdminCategoriesPage />
+                  ) : currentRoute.name === 'admin-books' ? (
+                    <AdminBooksPage />
+                  ) : currentRoute.name === 'admin-inventory' ? (
+                    <AdminInventoryPage />
+                  ) : currentRoute.name === 'admin-orders' ? (
+                    <AdminOrdersPage />
+                  ) : currentRoute.name === 'admin-settings' ? (
+                    <AdminSettingsPage />
+                  ) : currentRoute.name === 'admin-promotions' ? (
+                    <AdminPromotionsPage />
+                  ) : currentRoute.name === 'admin-users' ? (
+                    <AdminUsersPage />
+                  ) : (
+                    <AdminBannersPage />
+                  )}
+                </AdminLayout>
+              </Suspense>
             ) : currentRoute.name === 'book-detail' ? (
               <BookDetailPage
                 key={currentRoute.bookId}

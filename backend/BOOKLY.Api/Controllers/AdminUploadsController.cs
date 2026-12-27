@@ -2,6 +2,7 @@ using BOOKLY.Api.Constants;
 using BOOKLY.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BOOKLY.Api.Controllers;
 
@@ -36,6 +37,7 @@ public class AdminUploadsController : ControllerBase
     /// </summary>
     [HttpPost("image")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<IActionResult> UploadImage(
