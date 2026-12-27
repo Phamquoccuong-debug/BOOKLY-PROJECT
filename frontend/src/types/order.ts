@@ -8,11 +8,20 @@ export type OrderStatus =
   | 'COMPLETED'
   | 'CANCELLED'
 
-export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PAID'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED'
 
 export type PaymentMethod = 'COD' | 'VNPAY'
 
-export type AdminTargetOrderStatus = 'PROCESSING' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED'
+export type AdminTargetOrderStatus =
+  | 'PROCESSING'
+  | 'SHIPPING'
+  | 'COMPLETED'
+  | 'CANCELLED'
 
 export type MockVnpayOutcome = 'PAID' | 'FAILED'
 
@@ -24,6 +33,7 @@ export interface CheckoutRequestPayload {
   ward: string
   addressLine: string
   paymentMethod: PaymentMethod
+  selectedBookIds?: number[]
 }
 
 export interface OrderItemDto {

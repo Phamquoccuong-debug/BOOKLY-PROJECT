@@ -74,7 +74,12 @@ function parseHashRoute(hashString: string): AppRoute {
     return { name: 'admin-settings' }
   }
 
-  if (hash === '#checkout' || hash === '#/checkout') {
+  if (
+    hash === '#checkout' ||
+    hash === '#/checkout' ||
+    hash.startsWith('#/checkout?') ||
+    hash.startsWith('#checkout?')
+  ) {
     return { name: 'checkout' }
   }
 
@@ -195,7 +200,7 @@ function App() {
             ) : currentRoute.name === 'cart' ? (
               <CartPage />
             ) : currentRoute.name === 'checkout' ? (
-              <CheckoutPage />
+              <CheckoutPage key={window.location.hash} />
             ) : currentRoute.name === 'orders' ? (
               <AccountPage key="orders" section="orders" />
             ) : currentRoute.name === 'order-detail' ? (
