@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { useState, useEffect, useCallback, type FormEvent, type KeyboardEvent } from 'react'
 import { useAuth } from '../../context/useAuth'
 import {
   createBook,
@@ -39,6 +39,19 @@ interface FeedbackBanner {
 }
 
 const PAGE_SIZE = 12
+
+function collapseSpaces(value: string): string {
+  return value.trim().replace(/\s+/g, ' ')
+}
+
+function normalizeSearchText(value: string): string {
+  return collapseSpaces(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+}
 
 function formatDate(isoString: string): string {
   try {
@@ -95,8 +108,11 @@ export function AdminBooksPage() {
   const [formDescription, setFormDescription] = useState('')
   const [formPrice, setFormPrice] = useState('0')
   const [formCategoryId, setFormCategoryId] = useState('')
-  const [formPublisherId, setFormPublisherId] = useState('')
-  const [formAuthorIds, setFormAuthorIds] = useState<number[]>([])
+  const [formPublisherInput, setFormPublisherInput] = useState('')
+  const [publisherDropdownOpen, setPublisherDropdownOpen] = useState(false)
+  const [formAuthorNames, setFormAuthorNames] = useState<string[]>([])
+  const [authorInput, setAuthorInput] = useState('')
+  const [authorDropdownOpen, setAuthorDropdownOpen] = useState(false)
   const [formCoverUrl, setFormCoverUrl] = useState('')
   const [formYear, setFormYear] = useState('')
   const [formPages, setFormPages] = useState('')
@@ -266,8 +282,11 @@ export function AdminBooksPage() {
     setFormDescription(book.description ?? '')
     setFormPrice(String(book.price))
     setFormCategoryId(String(book.categoryId))
-    setFormPublisherId(book.publisherId !== null ? String(book.publisherId) : '')
-    setFormAuthorIds(book.authorIds)
+    setFormPublisherInput(book.publisherName ?? '')
+    setPublisherDropdownOpen(false)
+    setFormAuthorNames(book.authors.map((a) => a.name))
+    setAuthorInput('')
+    setAuthorDropdownOpen(false)
     setFormCoverUrl(book.coverImageUrl ?? '')
     setFormYear(book.publicationYear !== null ? String(book.publicationYear) : '')
     setFormPages(book.pages !== null ? String(book.pages) : '')
@@ -281,8 +300,11 @@ export function AdminBooksPage() {
     setFormDescription('')
     setFormPrice('0')
     setFormCategoryId(categories[0] ? String(categories[0].id) : '')
-    setFormPublisherId('')
-    setFormAuthorIds([])
+    setFormPublisherInput('')
+    setPublisherDropdownOpen(false)
+    setFormAuthorNames([])
+    setAuthorInput('')
+    setAuthorDropdownOpen(false)
     setFormCoverUrl('')
     setFormYear('')
     setFormPages('')
@@ -300,17 +322,55 @@ export function AdminBooksPage() {
     void ensureLookupsLoaded()
   }
 
-  const handleToggleAuthor = (authorId: number) => {
-    setFormAuthorIds((prev) =>
-      prev.includes(authorId)
-        ? prev.filter((id) => id !== authorId)
-        : [...prev, authorId],
+  const addAuthorNameToForm = (rawName: string) => {
+    const cleaned = collapseSpaces(rawName)
+    if (!cleaned) return
+    if (cleaned.length > 150) {
+      setFormError('Tên tác giả tối đa 150 ký tự.')
+      return
+    }
+    const existingCatalogMatch = authors.find(
+      (a) => collapseSpaces(a.name).toLowerCase() === cleaned.toLowerCase(),
     )
+    const canonicalName = existingCatalogMatch ? existingCatalogMatch.name : cleaned
+
+    setFormAuthorNames((prev) => {
+      const alreadyAdded = prev.some(
+        (name) => collapseSpaces(name).toLowerCase() === canonicalName.toLowerCase(),
+      )
+      return alreadyAdded ? prev : [...prev, canonicalName]
+    })
+    setAuthorInput('')
+    setAuthorDropdownOpen(false)
+    setFormError(null)
+  }
+
+  const removeAuthorNameFromForm = (targetName: string) => {
+    setFormAuthorNames((prev) =>
+      prev.filter(
+        (name) => collapseSpaces(name).toLowerCase() !== collapseSpaces(targetName).toLowerCase(),
+      ),
+    )
+  }
+
+  const handleAuthorKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (collapseSpaces(authorInput)) {
+        addAuthorNameToForm(authorInput)
+      }
+    } else if (e.key === 'Escape') {
+      setAuthorDropdownOpen(false)
+    } else if (e.key === 'Backspace' && !authorInput && formAuthorNames.length > 0) {
+      setFormAuthorNames((prev) => prev.slice(0, -1))
+    }
   }
 
   const closeModal = () => {
     if (submitting) return
     setModalMode({ type: 'closed' })
+    setAuthorDropdownOpen(false)
+    setPublisherDropdownOpen(false)
     setFormError(null)
   }
 
@@ -345,14 +405,51 @@ export function AdminBooksPage() {
       return
     }
 
-    let parsedPublisherId: number | null = null
-    if (formPublisherId !== '') {
-      const pub = Number(formPublisherId)
-      if (!Number.isInteger(pub) || pub <= 0) {
-        setFormError('Nhà xuất bản được chọn không hợp lệ.')
+    const cleanedPublisherName = collapseSpaces(formPublisherInput)
+    if (cleanedPublisherName.length > 150) {
+      setFormError('Tên nhà xuất bản tối đa 150 ký tự.')
+      return
+    }
+    const matchedPublisher = cleanedPublisherName
+      ? publishers.find(
+          (pub) => collapseSpaces(pub.name).toLowerCase() === cleanedPublisherName.toLowerCase(),
+        )
+      : undefined
+    const parsedPublisherId: number | null = matchedPublisher ? matchedPublisher.id : null
+    const parsedPublisherName: string | null =
+      !matchedPublisher && cleanedPublisherName ? cleanedPublisherName : null
+
+    // Include any pending text still in the author input box so users never lose typed names on submit
+    const pendingAuthorName = collapseSpaces(authorInput)
+    const combinedAuthorNames = [...formAuthorNames]
+    if (pendingAuthorName) {
+      if (pendingAuthorName.length > 150) {
+        setFormError('Tên tác giả tối đa 150 ký tự.')
         return
       }
-      parsedPublisherId = pub
+      const alreadyIncluded = combinedAuthorNames.some(
+        (n) => collapseSpaces(n).toLowerCase() === pendingAuthorName.toLowerCase(),
+      )
+      if (!alreadyIncluded) {
+        combinedAuthorNames.push(pendingAuthorName)
+      }
+    }
+
+    const resolvedAuthorIds: number[] = []
+    const resolvedNewAuthorNames: string[] = []
+    for (const rawAuthorName of combinedAuthorNames) {
+      const normalized = collapseSpaces(rawAuthorName)
+      if (!normalized) continue
+      const existingAuthor = authors.find(
+        (a) => collapseSpaces(a.name).toLowerCase() === normalized.toLowerCase(),
+      )
+      if (existingAuthor) {
+        if (!resolvedAuthorIds.includes(existingAuthor.id)) {
+          resolvedAuthorIds.push(existingAuthor.id)
+        }
+      } else {
+        resolvedNewAuthorNames.push(normalized)
+      }
     }
 
     let parsedYear: number | null = null
@@ -399,11 +496,16 @@ export function AdminBooksPage() {
         isbn: trimmedIsbn || null,
         description: formDescription.trim() || null,
         publisherId: parsedPublisherId,
-        authorIds: formAuthorIds,
+        publisherName: parsedPublisherName,
+        authorIds: resolvedAuthorIds,
+        authorNames: resolvedNewAuthorNames,
         coverImageUrl: trimmedCover || null,
         publicationYear: parsedYear,
         pages: parsedPages,
       }
+
+      const createdNewLookup =
+        parsedPublisherName !== null || resolvedNewAuthorNames.length > 0
 
       if (modalMode.type === 'create') {
         const res = await createBook({
@@ -418,6 +520,9 @@ export function AdminBooksPage() {
             message: `Đã tạo sách "${res.data.title}" thành công (ID: ${res.data.id}).`,
           })
           await fetchBooks()
+          if (createdNewLookup) {
+            void ensureLookupsLoaded(true)
+          }
         } else {
           if (res.code === 'unauthorized') {
             window.location.hash = '#/login'
@@ -438,6 +543,9 @@ export function AdminBooksPage() {
             message: `Đã cập nhật đầy đủ thông tin sách "${res.data.title}".`,
           })
           await fetchBooks()
+          if (createdNewLookup) {
+            void ensureLookupsLoaded(true)
+          }
         } else {
           if (res.code === 'unauthorized') {
             window.location.hash = '#/login'
@@ -454,6 +562,9 @@ export function AdminBooksPage() {
             message: `Đã cập nhật thông tin cơ bản sách "${res.data.title}".`,
           })
           await fetchBooks()
+          if (createdNewLookup) {
+            void ensureLookupsLoaded(true)
+          }
         } else {
           if (res.code === 'unauthorized') {
             window.location.hash = '#/login'
@@ -1111,30 +1222,112 @@ export function AdminBooksPage() {
                   </>
                 )}
 
-                <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="book-publisher" className="block text-xs font-bold uppercase text-[#25272B]/80">
-                    Nhà xuất bản (tùy chọn)
-                  </label>
-                  <select
-                    id="book-publisher"
-                    value={formPublisherId}
-                    onChange={(e) => setFormPublisherId(e.target.value)}
-                    disabled={loadingLookups || Boolean(lookupError)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] disabled:opacity-60"
+                <div className="sm:col-span-2 space-y-1.5 relative">
+                  <label
+                    htmlFor="book-publisher"
+                    className="block text-xs font-bold uppercase text-[#25272B]/80"
                   >
-                    <option value="">-- Không chọn nhà xuất bản --</option>
-                    {publishers.map((pub) => (
-                      <option key={pub.id} value={String(pub.id)}>
-                        {pub.name}
-                      </option>
-                    ))}
-                  </select>
+                    Nhà xuất bản (gõ để tìm gợi ý hoặc nhập mới)
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="book-publisher"
+                      type="text"
+                      maxLength={150}
+                      autoComplete="off"
+                      value={formPublisherInput}
+                      disabled={loadingLookups || Boolean(lookupError)}
+                      onFocus={() => setPublisherDropdownOpen(true)}
+                      onBlur={() => {
+                        setTimeout(() => setPublisherDropdownOpen(false), 150)
+                      }}
+                      onChange={(e) => {
+                        setFormPublisherInput(e.target.value)
+                        setPublisherDropdownOpen(true)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setPublisherDropdownOpen(false)
+                      }}
+                      placeholder="VD: NXB Trẻ, NXB Kim Đồng..."
+                      className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B] disabled:opacity-60"
+                    />
+                    {formPublisherInput && !loadingLookups && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormPublisherInput('')
+                          setPublisherDropdownOpen(false)
+                        }}
+                        aria-label="Xóa nhà xuất bản"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#25272B]/50 hover:text-[#C0421F] px-1 cursor-pointer"
+                      >
+                        &times;
+                      </button>
+                    )}
+                  </div>
+
+                  {publisherDropdownOpen && !loadingLookups && !lookupError && (() => {
+                    const queryNorm = normalizeSearchText(formPublisherInput)
+                    const cleanedTyped = collapseSpaces(formPublisherInput)
+                    const filteredPublishers = publishers
+                      .filter((pub) =>
+                        !queryNorm || normalizeSearchText(pub.name).includes(queryNorm),
+                      )
+                      .slice(0, 8)
+                    const exactMatch = publishers.some(
+                      (pub) =>
+                        collapseSpaces(pub.name).toLowerCase() === cleanedTyped.toLowerCase(),
+                    )
+                    if (filteredPublishers.length === 0 && !cleanedTyped) return null
+                    return (
+                      <div
+                        role="listbox"
+                        aria-label="Gợi ý nhà xuất bản"
+                        className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#E8DFC9] shadow-lg py-1"
+                      >
+                        {filteredPublishers.map((pub) => (
+                          <button
+                            key={pub.id}
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setFormPublisherInput(pub.name)
+                              setPublisherDropdownOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#25272B] hover:bg-[#3457E5]/10 hover:text-[#3457E5] flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="truncate">{pub.name}</span>
+                            <span className="text-[10px] font-medium text-[#25272B]/50 shrink-0">
+                              Đã có
+                            </span>
+                          </button>
+                        ))}
+                        {cleanedTyped && !exactMatch && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setFormPublisherInput(cleanedTyped)
+                              setPublisherDropdownOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8DFC9] flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="truncate">+ Tạo NXB mới: &ldquo;{cleanedTyped}&rdquo;</span>
+                            <span className="text-[10px] font-bold uppercase shrink-0">Mới</span>
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })()}
                 </div>
 
-                <div className="sm:col-span-2 space-y-1.5">
-                  <span className="block text-xs font-bold uppercase text-[#25272B]/80">
-                    Tác giả (có thể chọn nhiều)
-                  </span>
+                <div className="sm:col-span-2 space-y-2 relative">
+                  <label
+                    htmlFor="book-author-input"
+                    className="block text-xs font-bold uppercase text-[#25272B]/80"
+                  >
+                    Tác giả (gõ tên để nhận gợi ý hoặc nhấn Enter thêm tác giả mới)
+                  </label>
                   {loadingLookups ? (
                     <div className="p-3 rounded-xl bg-white border border-[#E8DFC9] text-xs text-[#25272B]/65 animate-pulse">
                       Đang tải danh sách tác giả và nhà xuất bản...
@@ -1153,34 +1346,139 @@ export function AdminBooksPage() {
                         Thử lại
                       </button>
                     </div>
-                  ) : authors.length === 0 ? (
-                    <div className="p-3 rounded-xl bg-white border border-[#E8DFC9] text-xs text-[#25272B]/65">
-                      Chưa có tác giả nào trong hệ thống.
-                    </div>
                   ) : (
-                    <div className="max-h-40 overflow-y-auto p-3 rounded-xl bg-white border border-[#E8DFC9] grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {authors.map((author) => {
-                        const checked = formAuthorIds.includes(author.id)
-                        return (
-                          <label
-                            key={author.id}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                              checked
-                                ? 'bg-[#3457E5]/10 border-[#3457E5]/40 text-[#3457E5]'
-                                : 'bg-[#FFFDF9] border-[#E8DFC9] text-[#25272B]/80 hover:border-[#3457E5]/30'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => handleToggleAuthor(author.id)}
-                              className="rounded border-[#E8DFC9] text-[#3457E5] focus:ring-[#3457E5]"
-                            />
-                            <span className="truncate">{author.name}</span>
-                          </label>
+                    <>
+                      {/* Selected / Added Author Chips */}
+                      {formAuthorNames.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {formAuthorNames.map((name) => {
+                            const isExisting = authors.some(
+                              (a) =>
+                                collapseSpaces(a.name).toLowerCase() ===
+                                collapseSpaces(name).toLowerCase(),
+                            )
+                            return (
+                              <span
+                                key={name}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+                                  isExisting
+                                    ? 'bg-[#3457E5]/10 border-[#3457E5]/35 text-[#3457E5]'
+                                    : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]'
+                                }`}
+                              >
+                                <span>{name}</span>
+                                {!isExisting && (
+                                  <span className="text-[10px] font-bold uppercase px-1 rounded bg-[#15803D]/15">
+                                    Mới
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => removeAuthorNameFromForm(name)}
+                                  aria-label={`Bỏ tác giả ${name}`}
+                                  className="ml-0.5 hover:text-[#C0421F] font-bold cursor-pointer"
+                                >
+                                  &times;
+                                </button>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      {/* Type-to-suggest Author Input */}
+                      <div className="flex gap-2">
+                        <input
+                          id="book-author-input"
+                          type="text"
+                          maxLength={150}
+                          autoComplete="off"
+                          value={authorInput}
+                          onFocus={() => setAuthorDropdownOpen(true)}
+                          onBlur={() => {
+                            setTimeout(() => setAuthorDropdownOpen(false), 150)
+                          }}
+                          onChange={(e) => {
+                            setAuthorInput(e.target.value)
+                            setAuthorDropdownOpen(true)
+                          }}
+                          onKeyDown={handleAuthorKeyDown}
+                          placeholder="Gõ tên tác giả (VD: Nguyễn Nhật Ánh, Dale Carnegie)..."
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => addAuthorNameToForm(authorInput)}
+                          disabled={!collapseSpaces(authorInput)}
+                          className="px-4 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2845C7] disabled:opacity-45 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                        >
+                          + Thêm
+                        </button>
+                      </div>
+
+                      {/* Autocomplete Suggestions Dropdown */}
+                      {authorDropdownOpen && (() => {
+                        const queryNorm = normalizeSearchText(authorInput)
+                        const cleanedTyped = collapseSpaces(authorInput)
+                        const selectedLower = new Set(
+                          formAuthorNames.map((n) => collapseSpaces(n).toLowerCase()),
                         )
-                      })}
-                    </div>
+                        const suggestions = authors
+                          .filter(
+                            (a) =>
+                              !selectedLower.has(collapseSpaces(a.name).toLowerCase()) &&
+                              (!queryNorm || normalizeSearchText(a.name).includes(queryNorm)),
+                          )
+                          .slice(0, 8)
+                        const exactExistingOrSelected =
+                          selectedLower.has(cleanedTyped.toLowerCase()) ||
+                          authors.some(
+                            (a) =>
+                              collapseSpaces(a.name).toLowerCase() ===
+                              cleanedTyped.toLowerCase(),
+                          )
+
+                        if (suggestions.length === 0 && (!cleanedTyped || exactExistingOrSelected)) {
+                          return null
+                        }
+
+                        return (
+                          <div
+                            role="listbox"
+                            aria-label="Gợi ý tác giả"
+                            className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E8DFC9] shadow-lg py-1"
+                          >
+                            {suggestions.map((author) => (
+                              <button
+                                key={author.id}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => addAuthorNameToForm(author.name)}
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#25272B] hover:bg-[#3457E5]/10 hover:text-[#3457E5] flex items-center justify-between gap-2 cursor-pointer"
+                              >
+                                <span className="truncate">{author.name}</span>
+                                <span className="text-[10px] font-medium text-[#25272B]/50 shrink-0">
+                                  Tác giả đã có
+                                </span>
+                              </button>
+                            ))}
+                            {cleanedTyped && !exactExistingOrSelected && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => addAuthorNameToForm(cleanedTyped)}
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#15803D] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] border-t border-[#E8DFC9] flex items-center justify-between gap-2 cursor-pointer"
+                              >
+                                <span className="truncate">
+                                  + Thêm tác giả mới: &ldquo;{cleanedTyped}&rdquo;
+                                </span>
+                                <span className="text-[10px] font-bold uppercase shrink-0">Mới</span>
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })()}
+                    </>
                   )}
                 </div>
 
