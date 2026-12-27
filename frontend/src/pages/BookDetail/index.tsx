@@ -1,3 +1,4 @@
+import { BookReviewSection } from './components/BookReviewSection'
 import { FavoriteButton } from '../../components/ui/FavoriteButton'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
@@ -87,7 +88,12 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
           <p>{book.authors.map((x) => x.name).join(', ') || 'Đang cập nhật'}</p>
           <div className="bk-rating">
             <img src="/figma/0480ab6fa83b2fa5.svg" alt="" />
-            Chưa có đánh giá
+            {book.reviewCount && book.averageRating != null
+              ? book.averageRating.toFixed(1) +
+                ' · ' +
+                book.reviewCount +
+                ' đánh giá'
+              : 'Chưa có đánh giá'}
           </div>
           <div className="bk-detail-price">
             <strong>{formatPriceVnd(book.price)}</strong>
@@ -205,13 +211,14 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
           </tbody>
         </table>
       </section>
-      <section id="detail-reviews">
-        <h2>Đánh giá</h2>
-        <div className="bk-panel">
-          Chưa có đánh giá được ghi nhận. Số liệu đánh giá trong thiết kế Figma
-          là minh họa.
-        </div>
-      </section>
+      <BookReviewSection
+        bookId={book.id}
+        onChanged={() =>
+          void getPublicBookById(book.id).then((r) => {
+            if (r.ok) setBook(r.data)
+          })
+        }
+      />
       <section>
         <div className="bk-section-title">
           <h2>Sách liên quan</h2>
