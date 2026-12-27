@@ -380,15 +380,15 @@ app.UseAuthorization();
 // 4. Map controller endpoints
 app.MapControllers();
 
-// 5. Optional automatic EF Core migration on startup (enabled in Docker/Cloud Server via Database__AutoMigrate=true)
+// 5. Optional automatic EF Core schema bootstrap & migration on startup (enabled in Docker/Cloud Server via Database__AutoMigrate=true)
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
 {
     using var migrateScope = app.Services.CreateScope();
     var db = migrateScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    if (db.Database.IsRelational())
-    {
-        await db.Database.MigrateAsync();
-    }
+    var bootstrapLogger = migrateScope.ServiceProvider
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("DatabaseBootstrapper");
+    await DatabaseBootstrapper.EnsureDatabaseReadyAsync(db, bootstrapLogger);
 }
 
 // 6. Ensure core roles and default system settings exist idempotently
