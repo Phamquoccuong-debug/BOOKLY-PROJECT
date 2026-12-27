@@ -225,6 +225,11 @@ export function Header() {
             <a className="bk-staff-link" href="#/admin/orders">
               Đơn hàng
             </a>
+            {user?.role === 'Admin' && (
+              <a className="bk-staff-link" href="#/admin/promotions">
+                Ưu đãi
+              </a>
+            )}
             <a className="bk-staff-link" href="#/admin/settings">
               Phí vận chuyển
             </a>

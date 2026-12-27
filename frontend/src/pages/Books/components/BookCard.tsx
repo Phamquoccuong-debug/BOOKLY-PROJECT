@@ -1,3 +1,4 @@
+import { FavoriteButton } from '../../../components/ui/FavoriteButton'
 import { useState } from 'react'
 import { useAuth } from '../../../context/useAuth'
 import { useCart } from '../../../context/useCart'
@@ -36,17 +37,7 @@ export function BookCard({
             <div className="bk-cover-empty">{book.title}</div>
           )}
         </a>
-        {!staff && (
-          <button
-            type="button"
-            className="bk-heart"
-            disabled
-            title="Chưa có API lưu sách yêu thích"
-            aria-label="Yêu thích (chưa hỗ trợ)"
-          >
-            ♡
-          </button>
-        )}
+        {!staff && <FavoriteButton bookId={book.id} />}
       </div>
       <a className="bk-book-title" href={path}>
         {book.title}
@@ -57,7 +48,14 @@ export function BookCard({
       </div>
       <div className="bk-rating">
         <img src="/figma/0480ab6fa83b2fa5.svg" alt="" />
-        <span>Chưa có đánh giá</span>
+        <span>
+          {book.reviewCount && book.averageRating != null
+            ? book.averageRating.toFixed(1) +
+              ' · ' +
+              book.reviewCount +
+              ' đánh giá'
+            : 'Chưa có đánh giá'}
+        </span>
       </div>
       {staff ? (
         <a className="bk-outline" href={path}>

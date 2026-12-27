@@ -1,3 +1,4 @@
+import { ActivePromotions } from './components/ActivePromotions'
 import { useEffect, useState } from 'react'
 import { HeroSection } from './components/HeroSection'
 import { BookCard } from '../Books/components/BookCard'
@@ -108,6 +109,7 @@ export function ReadingPage() {
 }
 export function Home({ offers = false }: { offers?: boolean }) {
   const [books, setBooks] = useState<BookListItem[]>([]),
+    [best, setBest] = useState<BookListItem[]>([]),
     [cats, setCats] = useState<CategoryResponse[]>([]),
     [genre, setGenre] = useState('van-hoc'),
     [error, setError] = useState(''),
@@ -116,7 +118,9 @@ export function Home({ offers = false }: { offers?: boolean }) {
     void Promise.all([
       getPublicBooks({ page: 1, pageSize: 50, sort: 'newest' }),
       getActiveCategories(),
-    ]).then(([b, c]) => {
+      getPublicBooks({ page: 1, pageSize: 5, sort: 'best_selling' }),
+    ]).then(([b, c, sold]) => {
+      if (sold.ok) setBest(sold.data.items)
       if (b.ok) setBooks(b.data.items)
       else setError(b.message)
       if (c.ok)
@@ -213,13 +217,11 @@ export function Home({ offers = false }: { offers?: boolean }) {
             <div>
               <p>BOOKORY / THÁNG 12</p>
               <h1>Ưu đãi sách</h1>
-              <p>
-                Chưa có dữ liệu chương trình giảm giá từ hệ thống. Giá hiện tại
-                được hiển thị theo danh mục.
-              </p>
+              <p>Khám phá mã ưu đãi đang hoạt động trong hệ thống.</p>
             </div>
             <img src="/figma/offer-books.png" alt="Sách nổi bật" />
           </div>
+          <ActivePromotions />
           <a className="bk-primary" href="#/books">
             Xem danh mục sách
           </a>
@@ -254,7 +256,7 @@ export function Home({ offers = false }: { offers?: boolean }) {
       </section>
       {sale}
       {section('new-arrivals', 'Sách mới phát hành', books, '#/books?view=new')}
-      {section('best-sellers', 'Sách nổi bật', books, '#/books?view=best')}
+      {section('best-sellers', 'Sách bán chạy', best, '#/books?view=best')}
       <section className="bk-wrap bk-section">
         <div className="bk-section-title">
           <h2>Gợi ý theo thể loại</h2>
