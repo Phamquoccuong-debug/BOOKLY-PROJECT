@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BOOKLY.Api.Controllers;
 
 /// <summary>
-/// Administration controller for viewing (Staff & Admin) and updating (Admin only) system settings.
+/// Administration controller for viewing (Staff &amp; Admin) and updating (Admin only) system settings.
 /// </summary>
 [ApiController]
 [Route("api/admin/settings")]
@@ -23,7 +23,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves the current shipping fee configuration (Staff & Admin).
+    /// Retrieves the current shipping fee configuration (Staff &amp; Admin).
     /// </summary>
     [HttpGet("shipping-fee")]
     public async Task<IActionResult> GetShippingFee(CancellationToken cancellationToken)

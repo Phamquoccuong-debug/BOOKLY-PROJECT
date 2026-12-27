@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Security.Claims;
 using BOOKLY.Api.Constants;
 using BOOKLY.Api.Data;
@@ -6,6 +7,7 @@ using BOOKLY.Api.Infrastructure;
 using BOOKLY.Api.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -198,22 +200,42 @@ builder.Services.AddAntiforgery(options =>
         : CookieSecurePolicy.Always;
 });
 
-// Configure CORS for Vite development frontend
-const string corsPolicyName = "AllowViteDev";
+// Configure CORS from appsettings (Cors:AllowedOrigins) with local Vite fallback
+const string corsPolicyName = "AllowConfiguredFrontend";
+var configuredCorsOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+var allowedOrigins = configuredCorsOrigins is { Length: > 0 }
+    ? configuredCorsOrigins
+    : ["http://localhost:5173"];
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(corsPolicyName, policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
 });
 
-// Configure Swagger / OpenAPI
+// Configure Swagger / OpenAPI with XML documentation
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    var xmlFileName = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlFilePath = Path.Combine(AppContext.BaseDirectory, xmlFileName);
+    if (File.Exists(xmlFilePath))
+    {
+        options.IncludeXmlComments(xmlFilePath);
+    }
+});
 
 var app = builder.Build();
 
@@ -228,14 +250,42 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// 1. UseCors must be executed before Authentication to append CORS headers to all responses (including 401/403)
+// 1. UseCors must be executed before exception handler & authentication so CORS headers are attached to 401/403/500 responses
 app.UseCors(corsPolicyName);
 
-// 2. UseAuthentication must precede UseAuthorization
+// 2. Global Exception Handler returns uniform JSON for unhandled server errors without leaking stack traces
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var exceptionFeature = context.Features.Get<IExceptionHandlerFeature>();
+        if (exceptionFeature?.Error != null)
+        {
+            var logger = context.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("GlobalExceptionHandler");
+            logger.LogError(
+                exceptionFeature.Error,
+                "Unhandled exception while processing {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            status = "server_error",
+            message = "Đã xảy ra lỗi máy chủ. Vui lòng thử lại sau."
+        });
+    });
+});
+
+// 3. UseAuthentication must precede UseAuthorization
 app.UseAuthentication();
 app.UseAuthorization();
 
-// 3. Map controller endpoints
+// 4. Map controller endpoints
 app.MapControllers();
 
 app.Run();

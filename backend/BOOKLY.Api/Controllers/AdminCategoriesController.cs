@@ -56,6 +56,7 @@ public class AdminCategoriesController : ControllerBase
     /// Creates a new category.
     /// </summary>
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([FromBody] CreateCategoryDto dto)
     {
         try
@@ -85,6 +86,7 @@ public class AdminCategoriesController : ControllerBase
     /// Updates an existing category's Name and Slug.
     /// </summary>
     [HttpPut("{id:int}")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCategoryDto dto)
     {
         try
@@ -122,6 +124,7 @@ public class AdminCategoriesController : ControllerBase
     /// Updates an existing category's active/inactive status.
     /// </summary>
     [HttpPatch("{id:int}/status")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateCategoryStatusDto dto)
     {
         try

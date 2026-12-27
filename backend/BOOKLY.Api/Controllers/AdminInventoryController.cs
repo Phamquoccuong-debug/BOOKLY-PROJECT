@@ -25,7 +25,7 @@ public class AdminInventoryController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves paginated inventory items with search, category, and stock status filtering (Staff & Admin).
+    /// Retrieves paginated inventory items with search, category, and stock status filtering (Staff &amp; Admin).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetInventoryList(
@@ -40,7 +40,7 @@ public class AdminInventoryController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves paginated inventory transaction logs for a specific book (Staff & Admin).
+    /// Retrieves paginated inventory transaction logs for a specific book (Staff &amp; Admin).
     /// </summary>
     [HttpGet("{bookId:int}/logs")]
     public async Task<IActionResult> GetInventoryLogs(
@@ -57,7 +57,7 @@ public class AdminInventoryController : ControllerBase
     }
 
     /// <summary>
-    /// Imports additional stock for a book and records an IMPORT log (Staff & Admin).
+    /// Imports additional stock for a book and records an IMPORT log (Staff &amp; Admin).
     /// </summary>
     [HttpPost("{bookId:int}/import")]
     [ValidateAntiForgeryToken]
