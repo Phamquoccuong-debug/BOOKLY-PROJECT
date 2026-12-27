@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using BOOKLY.Api.Constants;
 using BOOKLY.Api.Data;
 using BOOKLY.Api.Entities;
@@ -8,7 +9,9 @@ using BOOKLY.Api.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
@@ -243,6 +246,54 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Configure Forwarded Headers for running behind Nginx / Cloud Reverse Proxy HTTPS
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Configure Rate Limiting for sensitive authentication and upload endpoints
+var isTestingEnv = builder.Environment.IsEnvironment("Testing");
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            status = "rate_limited",
+            message = "Bạn đang gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít phút."
+        }, cancellationToken);
+    };
+
+    options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = isTestingEnv ? 1000 : 25,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+
+    options.AddPolicy(RateLimitPolicies.Upload, httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = isTestingEnv ? 1000 : 40,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
+
 // Configure Swagger / OpenAPI with XML documentation
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -267,6 +318,18 @@ if (app.Environment.IsDevelopment())
         options.RoutePrefix = "swagger";
     });
 }
+
+// 0. Trust X-Forwarded-For / X-Forwarded-Proto headers from reverse proxy (Nginx / Cloudflare)
+app.UseForwardedHeaders();
+
+// 0.5 Attach baseline HTTP security headers
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
 
 // 1. UseCors must be executed before exception handler & authentication so CORS headers are attached to 401/403/500 responses
 app.UseCors(corsPolicyName);
@@ -309,14 +372,26 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-// 3. UseAuthentication must precede UseAuthorization
+// 3. Rate limiting, Authentication, and Authorization
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 // 4. Map controller endpoints
 app.MapControllers();
 
-// 5. Ensure core roles and default system settings exist idempotently
+// 5. Optional automatic EF Core migration on startup (enabled in Docker/Cloud Server via Database__AutoMigrate=true)
+if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    using var migrateScope = app.Services.CreateScope();
+    var db = migrateScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
+// 6. Ensure core roles and default system settings exist idempotently
 await DbSeeder.SeedAsync(app.Services, app.Configuration, app.Environment);
 
 app.Run();

@@ -29,6 +29,7 @@
 - **Đánh giá sách đã mua:** Chỉ khách có đơn `COMPLETED` & `PAID` mới được tạo/sửa/xóa đánh giá 1–5 sao.
 
 ### Quản trị & Vận hành (`Staff` / `Admin`)
+- **Tổng quan Doanh thu & Sách bán chạy** (`#/admin/dashboard` — `Staff` / `Admin`)
 - **Quản lý Danh mục** (`#/admin/categories` — `Admin`)
 - **Quản lý Sách** (`#/admin/books` — `Staff` sửa cơ bản, `Admin` toàn quyền, hỗ trợ gợi ý/tự tạo Tác giả & NXB, tải ảnh bìa trực tiếp và biên tập 1–5 trang đọc thử)
 - **Quản lý Banner Hero** (`#/admin/banners` — `Admin` tải ảnh, chỉnh tiêu đề/CTA, bật/tắt & sắp xếp slide đầu trang chủ)
@@ -36,6 +37,7 @@
 - **Quản lý Đơn hàng** (`#/admin/orders` — chuyển trạng thái theo máy trạng thái `CONFIRMED → PROCESSING → SHIPPING → COMPLETED` hoặc hủy trước `SHIPPING`)
 - **Quản lý Mã ưu đãi** (`#/admin/promotions` — `Admin`)
 - **Cấu hình Phí vận chuyển động** (`#/admin/settings` — `Staff` xem, `Admin` cập nhật)
+- **Quản lý Tài khoản & Phân quyền** (`#/admin/users` — `Admin` xem danh sách tài khoản, đổi vai trò `Customer`/`Staff`/`Admin` và khóa/mở khóa tài khoản)
 
 ---
 
@@ -106,6 +108,7 @@ npm --prefix frontend run test:storefront
 ---
 
 ## 5. Tài liệu dự án
+- [Hướng Dẫn Deploy Lên Cloud Server (Docker + Nginx + HTTPS + Cloudinary)](docs/DEPLOY_CLOUD_SERVER.md)
 - [Báo cáo Workflow & Luồng Dữ Liệu](docs/WORKFLOW_DATA_FLOW_REPORT.md)
 - [Báo cáo Đối Chiếu Mã Nguồn & Tài Liệu](docs/CODE_DOCS_DISCREPANCIES.md)
 - [Tài liệu Tích Hợp Giao Diện Bookory](frontend/BOOKORY_UI_PORT.md)

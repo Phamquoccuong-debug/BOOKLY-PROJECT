@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.vscode
+.idea
+.agy
+.agents
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+backend/BOOKLY.Api/wwwroot/uploads
+docs
+README.md

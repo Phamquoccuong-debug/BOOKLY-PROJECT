@@ -10,6 +10,7 @@ export type AdminRouteName =
   | 'admin-orders'
   | 'admin-promotions'
   | 'admin-settings'
+  | 'admin-users'
 
 interface NavItem {
   route: AdminRouteName
@@ -67,6 +68,12 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         label: 'Phí vận chuyển',
         href: '#/admin/settings',
       },
+      {
+        route: 'admin-users',
+        label: 'Tài khoản & Phân quyền',
+        href: '#/admin/users',
+        adminOnly: true,
+      },
     ],
   },
 ]
@@ -80,6 +87,7 @@ const ROUTE_LABELS: Record<AdminRouteName, string> = {
   'admin-orders': 'Quản lý đơn hàng',
   'admin-promotions': 'Mã ưu đãi',
   'admin-settings': 'Phí vận chuyển',
+  'admin-users': 'Tài khoản & Phân quyền',
 }
 
 interface AdminLayoutProps {
