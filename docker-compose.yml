@@ -37,6 +37,7 @@ services:
       Payment__AllowMockVnpay: "${PAYMENT_ALLOW_MOCK_VNPAY:-true}"
       Seeding__Enabled: "${SEEDING_ENABLED:-true}"
       Seeding__SeedDemoAdmin: "${SEED_DEMO_ADMIN:-false}"
+      Seeding__SeedSampleCatalog: "${SEED_SAMPLE_CATALOG:-true}"
       Storage__Provider: "${STORAGE_PROVIDER:-Local}"
       Storage__LocalPath: "/app/wwwroot/uploads"
       Storage__PublicBasePath: "/uploads"

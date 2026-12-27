@@ -29,6 +29,18 @@ public class DbSeederTests
         await DbSeeder.SeedAsync(services, config, env);
     }
 
+    [Fact]
+    public void EnsureExcludedStorefrontTablesSql_IdempotentlyCreatesShippingAddressesAndPromotions()
+    {
+        var sql = DbSeeder.EnsureExcludedStorefrontTablesSql;
+        Assert.Contains("IF OBJECT_ID(N'dbo.ShippingAddresses', N'U') IS NULL", sql);
+        Assert.Contains("CREATE TABLE dbo.ShippingAddresses", sql);
+        Assert.Contains("FK_ShippingAddresses_Users", sql);
+        Assert.Contains("IF OBJECT_ID(N'dbo.Promotions', N'U') IS NULL", sql);
+        Assert.Contains("CREATE TABLE dbo.Promotions", sql);
+        Assert.Contains("UQ_Promotions_Code", sql);
+    }
+
     private sealed class FakeHostEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Production;
