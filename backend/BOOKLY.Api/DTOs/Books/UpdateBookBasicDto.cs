@@ -20,7 +20,12 @@ public class UpdateBookBasicDto
     [Range(1, int.MaxValue, ErrorMessage = "PublisherId phải là số nguyên dương.")]
     public int? PublisherId { get; set; }
 
+    [StringLength(150, ErrorMessage = "Tên nhà xuất bản tối đa 150 ký tự.")]
+    public string? PublisherName { get; set; }
+
     public List<int>? AuthorIds { get; set; }
+
+    public List<string>? AuthorNames { get; set; }
 
     [StringLength(1000, ErrorMessage = "Đường dẫn ảnh bìa tối đa 1000 ký tự.")]
     public string? CoverImageUrl { get; set; }

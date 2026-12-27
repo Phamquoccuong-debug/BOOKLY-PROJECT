@@ -175,7 +175,9 @@ export interface CreateBookPayload {
   price: number
   categoryId: number
   publisherId?: number | null
+  publisherName?: string | null
   authorIds?: number[] | null
+  authorNames?: string[] | null
   coverImageUrl?: string | null
   publicationYear?: number | null
   pages?: number | null
@@ -186,7 +188,9 @@ export interface UpdateBookBasicPayload {
   isbn?: string | null
   description?: string | null
   publisherId?: number | null
+  publisherName?: string | null
   authorIds?: number[] | null
+  authorNames?: string[] | null
   coverImageUrl?: string | null
   publicationYear?: number | null
   pages?: number | null

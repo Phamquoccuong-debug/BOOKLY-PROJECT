@@ -315,50 +315,68 @@ public class BookService : IBookService
         ValidateOptionalNumbers(dto.PublicationYear, dto.Pages);
 
         await EnsureCategoryExistsAsync(dto.CategoryId, cancellationToken);
-        await EnsurePublisherExistsAsync(dto.PublisherId, cancellationToken);
-        var validAuthorIds = await ValidateAndVerifyAuthorIdsAsync(dto.AuthorIds, cancellationToken);
         await EnsureIsbnUniqueAsync(normalizedIsbn, null, cancellationToken);
 
         var now = DateTime.UtcNow;
+        Book book;
 
-        var book = new Book
-        {
-            Title = trimmedTitle,
-            ISBN = normalizedIsbn,
-            Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
-            Price = dto.Price,
-            CategoryId = dto.CategoryId,
-            PublisherId = dto.PublisherId,
-            CoverImageUrl = normalizedCoverUrl,
-            PublicationYear = dto.PublicationYear,
-            Pages = dto.Pages,
-            Status = StatusActive,
-            CreatedAt = now,
-            UpdatedAt = now,
-            Inventory = new Inventory
-            {
-                QuantityOnHand = 0,
-                QuantityReserved = 0,
-                LowStockThreshold = 5,
-                UpdatedAt = now
-            },
-            BookAuthors = validAuthorIds
-                .Select(authorId => new BookAuthor { AuthorId = authorId })
-                .ToList()
-        };
-
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var resolvedPublisherId = await ResolvePublisherIdAsync(
+                dto.PublisherId,
+                dto.PublisherName,
+                now,
+                cancellationToken);
+            var validAuthorIds = await ResolveAuthorIdsAsync(
+                dto.AuthorIds,
+                dto.AuthorNames,
+                now,
+                cancellationToken);
+
+            book = new Book
+            {
+                Title = trimmedTitle,
+                ISBN = normalizedIsbn,
+                Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
+                Price = dto.Price,
+                CategoryId = dto.CategoryId,
+                PublisherId = resolvedPublisherId,
+                CoverImageUrl = normalizedCoverUrl,
+                PublicationYear = dto.PublicationYear,
+                Pages = dto.Pages,
+                Status = StatusActive,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Inventory = new Inventory
+                {
+                    QuantityOnHand = 0,
+                    QuantityReserved = 0,
+                    LowStockThreshold = 5,
+                    UpdatedAt = now
+                },
+                BookAuthors = validAuthorIds
+                    .Select(authorId => new BookAuthor { AuthorId = authorId })
+                    .ToList()
+            };
+
             _context.Books.Add(book);
             await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException ex)
         {
+            await transaction.RollbackAsync(cancellationToken);
             if (IsIsbnUniqueConstraintViolation(ex))
             {
                 _logger.LogWarning("Race condition detected on book ISBN '{ISBN}'", normalizedIsbn);
                 throw new BookConflictException($"ISBN '{normalizedIsbn}' đã tồn tại trong hệ thống.");
             }
+            throw;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
             throw;
         }
 
@@ -385,24 +403,44 @@ public class BookService : IBookService
         var normalizedCoverUrl = NormalizeAndValidateCoverUrl(dto.CoverImageUrl);
         ValidateOptionalNumbers(dto.PublicationYear, dto.Pages);
 
-        await EnsurePublisherExistsAsync(dto.PublisherId, cancellationToken);
-        var validAuthorIds = await ValidateAndVerifyAuthorIdsAsync(dto.AuthorIds, cancellationToken);
         await EnsureIsbnUniqueAsync(normalizedIsbn, id, cancellationToken);
 
-        ApplyBasicFields(
-            book,
-            trimmedTitle,
-            normalizedIsbn,
-            dto.Description,
-            dto.PublisherId,
-            normalizedCoverUrl,
-            dto.PublicationYear,
-            dto.Pages,
-            DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var resolvedPublisherId = await ResolvePublisherIdAsync(
+                dto.PublisherId,
+                dto.PublisherName,
+                now,
+                cancellationToken);
+            var validAuthorIds = await ResolveAuthorIdsAsync(
+                dto.AuthorIds,
+                dto.AuthorNames,
+                now,
+                cancellationToken);
 
-        SyncBookAuthors(book, validAuthorIds);
+            ApplyBasicFields(
+                book,
+                trimmedTitle,
+                normalizedIsbn,
+                dto.Description,
+                resolvedPublisherId,
+                normalizedCoverUrl,
+                dto.PublicationYear,
+                dto.Pages,
+                now);
 
-        await SaveBookUpdateAsync(id, normalizedIsbn, cancellationToken);
+            SyncBookAuthors(book, validAuthorIds);
+
+            await SaveBookUpdateAsync(id, normalizedIsbn, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
 
         return await GetAdminBookByIdAsync(id, cancellationToken);
     }
@@ -429,28 +467,48 @@ public class BookService : IBookService
         ValidateOptionalNumbers(dto.PublicationYear, dto.Pages);
 
         await EnsureCategoryExistsAsync(dto.CategoryId, cancellationToken);
-        await EnsurePublisherExistsAsync(dto.PublisherId, cancellationToken);
-        var validAuthorIds = await ValidateAndVerifyAuthorIdsAsync(dto.AuthorIds, cancellationToken);
         await EnsureIsbnUniqueAsync(normalizedIsbn, id, cancellationToken);
 
-        ApplyBasicFields(
-            book,
-            trimmedTitle,
-            normalizedIsbn,
-            dto.Description,
-            dto.PublisherId,
-            normalizedCoverUrl,
-            dto.PublicationYear,
-            dto.Pages,
-            DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var resolvedPublisherId = await ResolvePublisherIdAsync(
+                dto.PublisherId,
+                dto.PublisherName,
+                now,
+                cancellationToken);
+            var validAuthorIds = await ResolveAuthorIdsAsync(
+                dto.AuthorIds,
+                dto.AuthorNames,
+                now,
+                cancellationToken);
 
-        // Admin-only editable fields (Status and Inventory remain untouched here)
-        book.Price = dto.Price;
-        book.CategoryId = dto.CategoryId;
+            ApplyBasicFields(
+                book,
+                trimmedTitle,
+                normalizedIsbn,
+                dto.Description,
+                resolvedPublisherId,
+                normalizedCoverUrl,
+                dto.PublicationYear,
+                dto.Pages,
+                now);
 
-        SyncBookAuthors(book, validAuthorIds);
+            // Admin-only editable fields (Status and Inventory remain untouched here)
+            book.Price = dto.Price;
+            book.CategoryId = dto.CategoryId;
 
-        await SaveBookUpdateAsync(id, normalizedIsbn, cancellationToken);
+            SyncBookAuthors(book, validAuthorIds);
+
+            await SaveBookUpdateAsync(id, normalizedIsbn, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
 
         return await GetAdminBookByIdAsync(id, cancellationToken);
     }
@@ -540,6 +598,165 @@ public class BookService : IBookService
         var exists = await _context.Categories.AnyAsync(c => c.Id == categoryId, cancellationToken);
         if (!exists)
             throw new BookValidationException($"Danh mục với ID {categoryId} không tồn tại.");
+    }
+
+    private async Task<int?> ResolvePublisherIdAsync(
+        int? publisherId,
+        string? publisherName,
+        DateTime utcNow,
+        CancellationToken cancellationToken)
+    {
+        if (publisherId.HasValue)
+        {
+            await EnsurePublisherExistsAsync(publisherId, cancellationToken);
+            return publisherId.Value;
+        }
+
+        var normalizedName = NormalizeLookupName(publisherName);
+        if (normalizedName == null)
+        {
+            return null;
+        }
+
+        if (normalizedName.Length > 150)
+        {
+            throw new BookValidationException("Tên nhà xuất bản tối đa 150 ký tự.");
+        }
+
+        var existingPublisher = await _context.Publishers
+            .AsNoTracking()
+            .Where(p => p.Name == normalizedName)
+            .Select(p => new { p.Id, p.Name })
+            .ToListAsync(cancellationToken);
+
+        var matched = existingPublisher.FirstOrDefault(p =>
+            string.Equals(NormalizeLookupName(p.Name), normalizedName, StringComparison.OrdinalIgnoreCase));
+
+        if (matched != null)
+        {
+            return matched.Id;
+        }
+
+        // Fallback scan for names that differ only by extra whitespace or casing
+        var allPublishers = await _context.Publishers
+            .AsNoTracking()
+            .Select(p => new { p.Id, p.Name })
+            .ToListAsync(cancellationToken);
+
+        var normalizedMatch = allPublishers.FirstOrDefault(p =>
+            string.Equals(NormalizeLookupName(p.Name), normalizedName, StringComparison.OrdinalIgnoreCase));
+
+        if (normalizedMatch != null)
+        {
+            return normalizedMatch.Id;
+        }
+
+        var createdPublisher = new Publisher
+        {
+            Name = normalizedName,
+            CreatedAt = utcNow
+        };
+
+        _context.Publishers.Add(createdPublisher);
+        await _context.SaveChangesAsync(cancellationToken);
+        return createdPublisher.Id;
+    }
+
+    private async Task<List<int>> ResolveAuthorIdsAsync(
+        List<int>? authorIds,
+        List<string>? authorNames,
+        DateTime utcNow,
+        CancellationToken cancellationToken)
+    {
+        var resolvedIds = await ValidateAndVerifyAuthorIdsAsync(authorIds, cancellationToken);
+
+        var normalizedNames = NormalizeUniqueLookupNames(authorNames, "Tên tác giả", 150);
+        if (normalizedNames.Count == 0)
+        {
+            return resolvedIds;
+        }
+
+        var existingAuthors = await _context.Authors
+            .AsNoTracking()
+            .Select(a => new { a.Id, a.Name })
+            .ToListAsync(cancellationToken);
+
+        var existingByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in existingAuthors)
+        {
+            var normalizedExisting = NormalizeLookupName(existing.Name);
+            if (normalizedExisting != null && !existingByName.ContainsKey(normalizedExisting))
+            {
+                existingByName[normalizedExisting] = existing.Id;
+            }
+        }
+
+        var newAuthors = new List<Author>();
+        foreach (var name in normalizedNames)
+        {
+            if (existingByName.TryGetValue(name, out var existingId))
+            {
+                resolvedIds.Add(existingId);
+            }
+            else
+            {
+                var createdAuthor = new Author
+                {
+                    Name = name,
+                    CreatedAt = utcNow
+                };
+                newAuthors.Add(createdAuthor);
+                _context.Authors.Add(createdAuthor);
+            }
+        }
+
+        if (newAuthors.Count > 0)
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            foreach (var created in newAuthors)
+            {
+                resolvedIds.Add(created.Id);
+            }
+        }
+
+        return resolvedIds.Distinct().ToList();
+    }
+
+    public static string? NormalizeLookupName(string? rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName))
+            return null;
+
+        var parts = rawName.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? null : string.Join(' ', parts);
+    }
+
+    public static List<string> NormalizeUniqueLookupNames(
+        IEnumerable<string>? rawNames,
+        string fieldLabel,
+        int maxLength)
+    {
+        var result = new List<string>();
+        if (rawNames == null)
+            return result;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in rawNames)
+        {
+            var normalized = NormalizeLookupName(raw);
+            if (normalized == null)
+                continue;
+
+            if (normalized.Length > maxLength)
+                throw new BookValidationException($"{fieldLabel} tối đa {maxLength} ký tự.");
+
+            if (seen.Add(normalized))
+            {
+                result.Add(normalized);
+            }
+        }
+
+        return result;
     }
 
     private async Task EnsurePublisherExistsAsync(int? publisherId, CancellationToken cancellationToken)
