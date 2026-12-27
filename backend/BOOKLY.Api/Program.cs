@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,6 +42,23 @@ builder.Services.AddScoped<ISettingsService, SettingsService>();
 // Register Order Service & Background Expiration Worker
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddHostedService<OrderExpirationHostedService>();
+
+// Configure unified media upload storage (Local disk or Cloudinary)
+builder.Services.Configure<StorageOptions>(
+    builder.Configuration.GetSection(StorageOptions.SectionName));
+builder.Services.AddHttpClient(CloudinaryFileStorageService.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddScoped<LocalFileStorageService>();
+builder.Services.AddScoped<CloudinaryFileStorageService>();
+builder.Services.AddScoped<IFileStorageService>(sp =>
+{
+    var storageOptions = sp.GetRequiredService<IOptions<StorageOptions>>().Value;
+    return string.Equals(storageOptions.Provider, "Cloudinary", StringComparison.OrdinalIgnoreCase)
+        ? sp.GetRequiredService<CloudinaryFileStorageService>()
+        : sp.GetRequiredService<LocalFileStorageService>();
+});
 
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -252,6 +270,16 @@ if (app.Environment.IsDevelopment())
 
 // 1. UseCors must be executed before exception handler & authentication so CORS headers are attached to 401/403/500 responses
 app.UseCors(corsPolicyName);
+
+// 1.5 Serve locally uploaded image assets (wwwroot/uploads or configured Storage:LocalPath)
+var configuredStorage = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
+var localUploadRoot = LocalFileStorageService.ResolveLocalRoot(app.Environment, configuredStorage);
+Directory.CreateDirectory(localUploadRoot);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(localUploadRoot),
+    RequestPath = LocalFileStorageService.NormalizePublicBasePath(configuredStorage.PublicBasePath)
+});
 
 // 2. Global Exception Handler returns uniform JSON for unhandled server errors without leaking stack traces
 app.UseExceptionHandler(errorApp =>

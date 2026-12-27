@@ -10,6 +10,7 @@ bin/
 obj/
 *.user
 *.suo
+backend/BOOKLY.Api/wwwroot/uploads/
 
 # IDE & AI Skills
 .vscode/

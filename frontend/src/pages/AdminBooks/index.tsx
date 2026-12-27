@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, type FormEvent, type KeyboardEvent } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { useAuth } from '../../context/useAuth'
+import { uploadImage } from '../../services/uploadService'
+import { BookPreviewEditorModal } from './components/BookPreviewEditorModal'
 import {
   createBook,
   formatPriceVnd,
@@ -114,10 +117,17 @@ export function AdminBooksPage() {
   const [authorInput, setAuthorInput] = useState('')
   const [authorDropdownOpen, setAuthorDropdownOpen] = useState(false)
   const [formCoverUrl, setFormCoverUrl] = useState('')
+  const [uploadingCover, setUploadingCover] = useState(false)
   const [formYear, setFormYear] = useState('')
   const [formPages, setFormPages] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Book preview pages editor modal state (Staff & Admin)
+  const [previewEditorBook, setPreviewEditorBook] = useState<{
+    id: number
+    title: string
+  } | null>(null)
 
   // Status confirmation modal state (Admin only)
   const [confirmStatusBook, setConfirmStatusBook] = useState<{
@@ -320,6 +330,22 @@ export function AdminBooksPage() {
       book,
     })
     void ensureLookupsLoaded()
+  }
+
+  const handleUploadCoverImage = async (file: File | null) => {
+    if (!file) return
+    setUploadingCover(true)
+    setFormError(null)
+    try {
+      const uploaded = await uploadImage(file, 'books')
+      setFormCoverUrl(uploaded.url)
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Không thể tải ảnh bìa lên.',
+      )
+    } finally {
+      setUploadingCover(false)
+    }
   }
 
   const addAuthorNameToForm = (rawName: string) => {
@@ -901,6 +927,21 @@ export function AdminBooksPage() {
                             >
                               {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewEditorBook({
+                                  id: book.id,
+                                  title: book.title,
+                                })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-[#3457E5]/35 bg-[#3457E5]/5 hover:bg-[#3457E5]/15 text-xs font-bold text-[#3457E5] cursor-pointer"
+                            >
+                              Đọc thử
+                              {(book.previewPageCount ?? 0) > 0
+                                ? ` (${book.previewPageCount})`
+                                : ''}
+                            </button>
                             {isAdmin && (
                               <button
                                 type="button"
@@ -973,6 +1014,21 @@ export function AdminBooksPage() {
                         className="flex-1 py-2 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
                       >
                         {isAdmin ? 'Sửa' : 'Sửa cơ bản'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewEditorBook({
+                            id: book.id,
+                            title: book.title,
+                          })
+                        }
+                        className="flex-1 py-2 rounded-xl border border-[#3457E5]/35 bg-[#3457E5]/5 text-xs font-bold text-[#3457E5] cursor-pointer"
+                      >
+                        Đọc thử
+                        {(book.previewPageCount ?? 0) > 0
+                          ? ` (${book.previewPageCount})`
+                          : ''}
                       </button>
                       {isAdmin && (
                         <button
@@ -1511,18 +1567,51 @@ export function AdminBooksPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2 space-y-1.5">
+                <div className="sm:col-span-2 space-y-2">
                   <label htmlFor="book-cover" className="block text-xs font-bold uppercase text-[#25272B]/80">
-                    URL Ảnh bìa (tùy chọn)
+                    Ảnh bìa sách (tải file lên hoặc nhập URL)
                   </label>
-                  <input
-                    id="book-cover"
-                    type="text"
-                    value={formCoverUrl}
-                    onChange={(e) => setFormCoverUrl(e.target.value)}
-                    maxLength={1000}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="book-cover"
+                      type="text"
+                      value={formCoverUrl}
+                      onChange={(e) => setFormCoverUrl(e.target.value)}
+                      maxLength={1000}
+                      placeholder="Tải ảnh lên từ máy hoặc dán URL ảnh bìa..."
+                      className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-white border border-[#E8DFC9] text-sm text-[#25272B]"
+                    />
+                    <label className="px-4 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer shrink-0">
+                      {uploadingCover ? 'Đang tải...' : 'Tải ảnh bìa'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        disabled={uploadingCover || submitting}
+                        onChange={(e) => {
+                          const selected = e.target.files?.[0] ?? null
+                          e.target.value = ''
+                          void handleUploadCoverImage(selected)
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {formCoverUrl.trim() && (
+                    <div className="flex items-center gap-3 pt-1">
+                      <img
+                        src={resolveMediaUrl(formCoverUrl)}
+                        alt="Xem trước ảnh bìa"
+                        className="h-24 w-16 object-cover rounded-lg border border-[#E8DFC9] bg-[#FAF6EE]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormCoverUrl('')}
+                        className="px-3 py-1.5 rounded-lg border border-[#E8DFC9] bg-white text-xs font-bold text-[#C0421F] cursor-pointer"
+                      >
+                        Xóa ảnh bìa
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
@@ -1563,6 +1652,35 @@ export function AdminBooksPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* BOOK PREVIEW PAGES EDITOR MODAL */}
+      {previewEditorBook && (
+        <BookPreviewEditorModal
+          bookId={previewEditorBook.id}
+          bookTitle={previewEditorBook.title}
+          onClose={() => setPreviewEditorBook(null)}
+          onSaved={(pageCount) => {
+            const savedTitle = previewEditorBook.title
+            const savedId = previewEditorBook.id
+            setPreviewEditorBook(null)
+            setBooks((prev) =>
+              prev.map((item) =>
+                item.id === savedId
+                  ? {
+                      ...item,
+                      hasPreview: pageCount > 0,
+                      previewPageCount: pageCount,
+                    }
+                  : item,
+              ),
+            )
+            setFeedback({
+              type: 'success',
+              message: `Đã lưu ${pageCount} trang đọc thử cho sách "${savedTitle}".`,
+            })
+          }}
+        />
       )}
 
       {/* CONFIRM STATUS MODAL (ADMIN ONLY) */}

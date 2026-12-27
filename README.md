@@ -18,7 +18,7 @@
 ## 2. Các chức năng chính đã triển khai
 
 ### Khách hàng (Storefront & Account)
-- **Khám phá & Tìm kiếm sách:** Trang chủ, lọc theo danh mục, tìm kiếm theo tên/tác giả/ISBN, sắp xếp mới nhất / giá / bán chạy (`best_selling`), xem chi tiết sách và tồn kho khả dụng theo thời gian thực (`QuantityOnHand - QuantityReserved`).
+- **Khám phá & Tìm kiếm sách:** Trang chủ (banner Hero động), lọc theo danh mục, tìm kiếm theo tên/tác giả/ISBN, sắp xếp mới nhất / giá / bán chạy (`best_selling`), xem chi tiết sách, **đọc thử 1–5 trang mẫu** (ảnh trang sách hoặc trích đoạn văn bản) và tồn kho khả dụng theo thời gian thực (`QuantityOnHand - QuantityReserved`).
 - **Tài khoản & Sổ địa chỉ (`#/account`, `#/addresses`):** Đăng ký, đăng nhập, cập nhật hồ sơ, đổi mật khẩu, quản lý nhiều địa chỉ giao hàng (luôn duy trì đúng 1 địa chỉ mặc định).
 - **Sách yêu thích (`#/favorites`):** Lưu/bỏ thích đồng bộ theo tài khoản.
 - **Giỏ hàng tích chọn & Voucher (`#/cart`, `#/checkout`, `#/offers`):** Tích chọn từng sản phẩm trong giỏ để đặt mua, kiểm tra và áp mã giảm giá (`FIXED` / `PERCENT`), tính phí vận chuyển động từ `SystemSettings`.
@@ -30,7 +30,8 @@
 
 ### Quản trị & Vận hành (`Staff` / `Admin`)
 - **Quản lý Danh mục** (`#/admin/categories` — `Admin`)
-- **Quản lý Sách** (`#/admin/books` — `Staff` sửa cơ bản, `Admin` toàn quyền)
+- **Quản lý Sách** (`#/admin/books` — `Staff` sửa cơ bản, `Admin` toàn quyền, hỗ trợ gợi ý/tự tạo Tác giả & NXB, tải ảnh bìa trực tiếp và biên tập 1–5 trang đọc thử)
+- **Quản lý Banner Hero** (`#/admin/banners` — `Admin` tải ảnh, chỉnh tiêu đề/CTA, bật/tắt & sắp xếp slide đầu trang chủ)
 - **Quản lý Kho & Lịch sử kho** (`#/admin/inventory` — nhập kho `IMPORT`, kiểm kê `ADJUST`, ngưỡng cảnh báo sắp hết hàng, theo dõi `QuantityOnHandChange` & `QuantityReservedChange`)
 - **Quản lý Đơn hàng** (`#/admin/orders` — chuyển trạng thái theo máy trạng thái `CONFIRMED → PROCESSING → SHIPPING → COMPLETED` hoặc hủy trước `SHIPPING`)
 - **Quản lý Mã ưu đãi** (`#/admin/promotions` — `Admin`)
@@ -70,6 +71,18 @@ npm ci
 npm run dev -- --port 5173
 ```
 - Truy cập ứng dụng tại: `http://localhost:5173` (cấu hình API mặc định trong `frontend/src/config/api.ts` là `http://localhost:5000`, có thể đổi qua biến môi trường `VITE_API_BASE_URL`).
+
+### Bước 4: Cấu hình lưu trữ ảnh khi Deploy lên Cloud Server
+Hệ thống dùng chung giao diện `IFileStorageService` cho ảnh bìa sách (`books`), ảnh trang đọc thử (`previews`) và ảnh Banner (`banners`), chuyển đổi bằng cấu hình `Storage:Provider`:
+- **Mặc định khi dev (`Storage:Provider = "Local"`):** Lưu vào `backend/BOOKLY.Api/wwwroot/uploads/{folder}/` (hoặc thư mục tùy chỉnh `Storage:LocalPath`) và phục vụ tại `/uploads/...`.
+- **Khuyên dùng khi deploy Cloud Server (`Storage:Provider = "Cloudinary"`):** Thiết lập các biến môi trường sau trên server (không commit secret vào Git):
+  ```bash
+  Storage__Provider=Cloudinary
+  Storage__Cloudinary__CloudName=<ten-cloud>
+  Storage__Cloudinary__ApiKey=<api-key>
+  Storage__Cloudinary__ApiSecret=<api-secret>
+  Storage__Cloudinary__BaseFolder=bookly
+  ```
 
 ---
 

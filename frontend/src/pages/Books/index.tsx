@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { getActiveCategories } from '../../services/categoryService'
 import { getPublicBooks } from '../../services/bookService'
 import type { BookListItem, BookSortOption } from '../../types/book'
@@ -135,7 +136,7 @@ export function BooksPage({
       : books
           .filter((b) => b.coverImageUrl)
           .slice(0, 3)
-          .map((b) => b.coverImageUrl!)
+          .map((b) => resolveMediaUrl(b.coverImageUrl!))
   return (
     <main className="bk-catalog">
       <div className="bk-wrap">

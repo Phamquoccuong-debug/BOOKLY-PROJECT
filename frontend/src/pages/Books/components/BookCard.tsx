@@ -1,5 +1,6 @@
 import { FavoriteButton } from '../../../components/ui/FavoriteButton'
 import { useState } from 'react'
+import { resolveMediaUrl } from '../../../config/api'
 import { useAuth } from '../../../context/useAuth'
 import { useCart } from '../../../context/useCart'
 import { formatPriceVnd } from '../../../services/bookService'
@@ -32,7 +33,7 @@ export function BookCard({
       <div className="bk-cover">
         <a href={path}>
           {book.coverImageUrl ? (
-            <img src={book.coverImageUrl} alt={book.title} />
+            <img src={resolveMediaUrl(book.coverImageUrl)} alt={book.title} />
           ) : (
             <div className="bk-cover-empty">{book.title}</div>
           )}

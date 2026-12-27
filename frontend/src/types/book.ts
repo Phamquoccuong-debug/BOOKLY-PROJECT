@@ -87,6 +87,8 @@ export interface BookDetail {
   reviewCount?: number
   averageRating?: number | null
   soldQuantity?: number
+  hasPreview?: boolean
+  previewPageCount?: number
   createdAt: string
   updatedAt: string
 }
@@ -156,6 +158,8 @@ export interface BookManagement {
   reviewCount?: number
   averageRating?: number | null
   soldQuantity?: number
+  hasPreview?: boolean
+  previewPageCount?: number
   createdAt: string
   updatedAt: string
 }

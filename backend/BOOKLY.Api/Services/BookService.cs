@@ -145,6 +145,8 @@ public class BookService : IBookService
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0,
+                HasPreview = b.PreviewPages.Any(),
+                PreviewPageCount = b.PreviewPages.Count,
                 CreatedAt = b.CreatedAt,
                 UpdatedAt = b.UpdatedAt
             })
@@ -234,6 +236,8 @@ public class BookService : IBookService
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0,
+                HasPreview = b.PreviewPages.Any(),
+                PreviewPageCount = b.PreviewPages.Count,
                 CreatedAt = b.CreatedAt,
                 UpdatedAt = b.UpdatedAt
             })
@@ -288,6 +292,8 @@ public class BookService : IBookService
                 AvailableStock = (b.Inventory != null && b.Inventory.QuantityOnHand > b.Inventory.QuantityReserved)
                     ? b.Inventory.QuantityOnHand - b.Inventory.QuantityReserved
                     : 0,
+                HasPreview = b.PreviewPages.Any(),
+                PreviewPageCount = b.PreviewPages.Count,
                 CreatedAt = b.CreatedAt,
                 UpdatedAt = b.UpdatedAt
             })

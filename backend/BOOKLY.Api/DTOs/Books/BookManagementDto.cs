@@ -23,6 +23,8 @@ public class BookManagementDto
     public int QuantityOnHand { get; set; }
     public int QuantityReserved { get; set; }
     public int AvailableStock { get; set; }
+    public bool HasPreview { get; set; }
+    public int PreviewPageCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

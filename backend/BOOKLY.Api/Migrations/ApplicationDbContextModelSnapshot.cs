@@ -254,6 +254,53 @@ namespace BOOKLY.Api.Migrations
                     b.ToTable("BookAuthors", (string)null);
                 });
 
+            modelBuilder.Entity("BOOKLY.Api.Entities.BookPreviewPage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId", "PageNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_BookPreviewPages_BookId_PageNumber");
+
+                    b.ToTable("BookPreviewPages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BookPreviewPages_PageNumber", "[PageNumber] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("BOOKLY.Api.Entities.BookReview", b =>
                 {
                     b.Property<int>("UserId")
@@ -406,6 +453,68 @@ namespace BOOKLY.Api.Migrations
                     b.HasIndex("BookId");
 
                     b.ToTable("Favorites", (string)null);
+                });
+
+            modelBuilder.Entity("BOOKLY.Api.Entities.HeroBanner", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CtaLabel")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("CtaLink")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Eyebrow")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "DisplayOrder")
+                        .HasDatabaseName("IX_HeroBanners_IsActive_DisplayOrder");
+
+                    b.ToTable("HeroBanners", (string)null);
                 });
 
             modelBuilder.Entity("BOOKLY.Api.Entities.Inventory", b =>
@@ -1117,6 +1226,17 @@ namespace BOOKLY.Api.Migrations
                     b.Navigation("Book");
                 });
 
+            modelBuilder.Entity("BOOKLY.Api.Entities.BookPreviewPage", b =>
+                {
+                    b.HasOne("BOOKLY.Api.Entities.Book", "Book")
+                        .WithMany("PreviewPages")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+                });
+
             modelBuilder.Entity("BOOKLY.Api.Entities.BookReview", b =>
                 {
                     b.HasOne("BOOKLY.Api.Entities.Book", null)
@@ -1355,6 +1475,8 @@ namespace BOOKLY.Api.Migrations
                     b.Navigation("InventoryLogs");
 
                     b.Navigation("OrderItems");
+
+                    b.Navigation("PreviewPages");
                 });
 
             modelBuilder.Entity("BOOKLY.Api.Entities.Cart", b =>

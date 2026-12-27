@@ -20,6 +20,7 @@ import { AdminInventoryPage } from './pages/AdminInventory'
 import { AdminOrdersPage } from './pages/AdminOrders'
 import { AdminSettingsPage } from './pages/AdminSettings'
 import { AdminPromotionsPage } from './pages/AdminPromotions'
+import { AdminBannersPage } from './pages/AdminBanners'
 
 type AppRoute =
   | { name: 'home' }
@@ -47,10 +48,13 @@ type AppRoute =
   | { name: 'admin-orders' }
   | { name: 'admin-settings' }
   | { name: 'admin-promotions' }
+  | { name: 'admin-banners' }
 
 function parseHashRoute(hashString: string): AppRoute {
   const hash = hashString.trim()
   if (hash === '#/admin/promotions') return { name: 'admin-promotions' }
+  if (hash === '#admin/banners' || hash === '#/admin/banners')
+    return { name: 'admin-banners' }
   if (hash === '#/reading') return { name: 'reading' }
   if (hash === '#/offers') return { name: 'offers' }
   if (hash === '#/favorites') return { name: 'favorites' }
@@ -224,6 +228,8 @@ function App() {
               <AdminSettingsPage />
             ) : currentRoute.name === 'admin-promotions' ? (
               <AdminPromotionsPage />
+            ) : currentRoute.name === 'admin-banners' ? (
+              <AdminBannersPage />
             ) : (
               <Home />
             )}
