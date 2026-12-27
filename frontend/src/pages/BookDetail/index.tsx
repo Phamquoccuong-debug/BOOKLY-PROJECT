@@ -1,3 +1,4 @@
+import { FavoriteButton } from '../../components/ui/FavoriteButton'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
@@ -149,15 +150,7 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
               >
                 Mua ngay
               </button>
-              <button
-                className="bk-heart-inline"
-                type="button"
-                disabled
-                title="Chưa có API lưu sách yêu thích"
-                aria-label="Yêu thích (chưa hỗ trợ)"
-              >
-                ♡
-              </button>
+              <FavoriteButton bookId={book.id} className="bk-heart-inline" />
             </div>
           )}
           <div className="bk-delivery">
