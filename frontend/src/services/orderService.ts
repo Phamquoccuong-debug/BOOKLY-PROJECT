@@ -302,7 +302,7 @@ export function getPaymentStatusLabel(status: PaymentStatus): string {
 }
 
 export function getPaymentMethodLabel(method: PaymentMethod): string {
-  return method === 'VNPAY' ? 'VNPAY (Sandbox)' : 'Thanh toán khi nhận hàng (COD)'
+  return method === 'VNPAY' ? 'Thanh toán qua VNPAY' : 'Thanh toán khi nhận hàng (COD)'
 }
 
 export function parseUtcIsoDate(isoString: string | null | undefined): Date | null {

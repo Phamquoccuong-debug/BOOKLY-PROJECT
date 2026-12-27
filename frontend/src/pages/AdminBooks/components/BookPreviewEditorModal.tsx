@@ -157,15 +157,15 @@ export function BookPreviewEditorModal({
       aria-modal="true"
       aria-labelledby="preview-editor-modal-title"
     >
-      <div className="w-full max-w-3xl bg-[#FFFDF9] rounded-3xl border border-[#E8DFC9] p-6 sm:p-7 space-y-5 shadow-xl max-h-[92vh] flex flex-col">
+      <div className="w-full max-w-3xl bg-white rounded-xl border border-[#E8E1D8] p-6 sm:p-7 space-y-5 shadow-xl max-h-[92vh] flex flex-col">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#3457E5]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#B83A2E]">
               Quản lý trang đọc thử (tối đa {MAX_PAGES} trang)
             </span>
             <h2
               id="preview-editor-modal-title"
-              className="text-xl font-black text-[#25272B] truncate mt-0.5"
+              className="text-xl font-black text-[#1E1E1E] truncate mt-0.5"
             >
               {bookTitle}
             </h2>
@@ -175,7 +175,7 @@ export function BookPreviewEditorModal({
             onClick={onClose}
             disabled={saving}
             aria-label="Đóng quản lý trang đọc thử"
-            className="p-1.5 rounded-lg text-[#25272B]/60 hover:text-[#25272B] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#1E1E1E]/60 hover:text-[#1E1E1E] cursor-pointer"
           >
             ✕
           </button>
@@ -192,22 +192,22 @@ export function BookPreviewEditorModal({
 
         <div className="flex-1 overflow-y-auto space-y-4 pr-1">
           {loading ? (
-            <div className="py-10 text-center text-sm text-[#25272B]/60">
+            <div className="py-10 text-center text-sm text-[#1E1E1E]/60">
               Đang tải trang đọc thử...
             </div>
           ) : pages.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D8CBB2] bg-[#FFF8EF] p-6 text-center space-y-3">
-              <p className="text-sm font-semibold text-[#25272B]">
+            <div className="rounded-xl border border-dashed border-[#D8CBB2] bg-[#FAF7F2] p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#1E1E1E]">
                 Sách này chưa có trang đọc thử nào.
               </p>
-              <p className="text-xs text-[#25272B]/65">
+              <p className="text-xs text-[#1E1E1E]/65">
                 Bạn có thể thêm 1–5 trang gồm ảnh chụp trang sách và/hoặc đoạn
                 văn bản trích dẫn để khách hàng xem trước.
               </p>
               <button
                 type="button"
                 onClick={() => setPages([createEmptyPage()])}
-                className="px-4 py-2 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer"
               >
                 + Thêm trang đọc thử đầu tiên
               </button>
@@ -216,10 +216,10 @@ export function BookPreviewEditorModal({
             pages.map((page, index) => (
               <div
                 key={page.localKey}
-                className="rounded-2xl border border-[#E8DFC9] bg-white p-4 space-y-3"
+                className="rounded-xl border border-[#E8E1D8] bg-white p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-[#3457E5]">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#B83A2E]">
                     Trang {index + 1}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -227,7 +227,7 @@ export function BookPreviewEditorModal({
                       type="button"
                       onClick={() => movePage(index, -1)}
                       disabled={index === 0 || saving}
-                      className="px-2 py-1 rounded-lg border border-[#E8DFC9] text-xs font-bold text-[#25272B] disabled:opacity-40 cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-[#E8E1D8] text-xs font-bold text-[#1E1E1E] disabled:opacity-40 cursor-pointer"
                       title="Đưa lên"
                     >
                       ↑
@@ -236,7 +236,7 @@ export function BookPreviewEditorModal({
                       type="button"
                       onClick={() => movePage(index, 1)}
                       disabled={index === pages.length - 1 || saving}
-                      className="px-2 py-1 rounded-lg border border-[#E8DFC9] text-xs font-bold text-[#25272B] disabled:opacity-40 cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-[#E8E1D8] text-xs font-bold text-[#1E1E1E] disabled:opacity-40 cursor-pointer"
                       title="Đưa xuống"
                     >
                       ↓
@@ -253,7 +253,7 @@ export function BookPreviewEditorModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold uppercase text-[#25272B]/70">
+                  <label className="block text-[11px] font-bold uppercase text-[#1E1E1E]/70">
                     Tiêu đề trang / tên chương (tùy chọn)
                   </label>
                   <input
@@ -264,12 +264,12 @@ export function BookPreviewEditorModal({
                       updatePage(page.localKey, { title: e.target.value })
                     }
                     placeholder="VD: Chương 1 — Lời mở đầu"
-                    className="w-full px-3 py-2 rounded-xl bg-[#FFFDF9] border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold uppercase text-[#25272B]/70">
+                  <label className="block text-[11px] font-bold uppercase text-[#1E1E1E]/70">
                     Ảnh trang sách (JPG / PNG / WebP tối đa 5 MB)
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
@@ -281,9 +281,9 @@ export function BookPreviewEditorModal({
                         updatePage(page.localKey, { imageUrl: e.target.value })
                       }
                       placeholder="Tải ảnh lên hoặc dán URL ảnh..."
-                      className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-[#FFFDF9] border border-[#E8DFC9] text-xs text-[#25272B]"
+                      className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-white border border-[#E8E1D8] text-xs text-[#1E1E1E]"
                     />
-                    <label className="px-3.5 py-2 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold cursor-pointer shrink-0">
+                    <label className="px-3.5 py-2 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold cursor-pointer shrink-0">
                       {uploadingKey === page.localKey
                         ? 'Đang tải...'
                         : 'Tải ảnh lên'}
@@ -305,7 +305,7 @@ export function BookPreviewEditorModal({
                         onClick={() =>
                           updatePage(page.localKey, { imageUrl: '' })
                         }
-                        className="px-2.5 py-2 rounded-xl border border-[#E8DFC9] text-xs font-bold text-[#C0421F] cursor-pointer"
+                        className="px-2.5 py-2 rounded-xl border border-[#E8E1D8] text-xs font-bold text-[#C0421F] cursor-pointer"
                       >
                         Gỡ ảnh
                       </button>
@@ -316,14 +316,14 @@ export function BookPreviewEditorModal({
                       <img
                         src={resolveMediaUrl(page.imageUrl)}
                         alt={`Xem trước trang ${index + 1}`}
-                        className="h-28 w-auto rounded-lg border border-[#E8DFC9] object-contain bg-[#FAF6EE]"
+                        className="h-28 w-auto rounded-lg border border-[#E8E1D8] object-contain bg-[#FAF6EE]"
                       />
                     </div>
                   )}
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold uppercase text-[#25272B]/70">
+                  <label className="block text-[11px] font-bold uppercase text-[#1E1E1E]/70">
                     Nội dung trích đoạn văn bản (tùy chọn nếu đã có ảnh)
                   </label>
                   <textarea
@@ -334,7 +334,7 @@ export function BookPreviewEditorModal({
                       updatePage(page.localKey, { content: e.target.value })
                     }
                     placeholder="Nhập đoạn trích đọc thử cho trang này..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#FFFDF9] border border-[#E8DFC9] text-sm text-[#25272B]"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#E8E1D8] text-sm text-[#1E1E1E]"
                   />
                 </div>
               </div>
@@ -342,12 +342,12 @@ export function BookPreviewEditorModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E8DFC9]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E8E1D8]">
           <button
             type="button"
             onClick={() => setPages((prev) => [...prev, createEmptyPage()])}
             disabled={pages.length >= MAX_PAGES || loading || saving}
-            className="px-4 py-2 rounded-xl border border-[#3457E5]/40 bg-[#3457E5]/5 text-xs font-bold text-[#3457E5] hover:bg-[#3457E5]/10 disabled:opacity-45 cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-[#F65D4E]/40 bg-[#FFF0ED] text-xs font-bold text-[#B83A2E] hover:bg-[#FFE4DF] disabled:opacity-45 cursor-pointer"
           >
             + Thêm trang ({pages.length}/{MAX_PAGES})
           </button>
@@ -357,7 +357,7 @@ export function BookPreviewEditorModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2.5 rounded-xl border border-[#E8DFC9] bg-white text-xs font-bold text-[#25272B] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[#E8E1D8] bg-white text-xs font-bold text-[#1E1E1E] cursor-pointer"
             >
               Hủy
             </button>
@@ -365,7 +365,7 @@ export function BookPreviewEditorModal({
               type="button"
               onClick={() => void handleSave()}
               disabled={saving || loading || Boolean(uploadingKey)}
-              className="px-5 py-2.5 rounded-xl bg-[#3457E5] hover:bg-[#2844BC] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Đang lưu...' : 'Lưu trang đọc thử'}
             </button>

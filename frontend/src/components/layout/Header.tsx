@@ -105,11 +105,11 @@ export function Header() {
         </div>
       </div>
       <div className="bk-wrap bk-main-head">
-        <a className="bk-logo-slot" href="#/" aria-label="Bookory trang chủ">
+        <a className="bk-logo-slot" href="#/" aria-label="BooKory trang chủ">
           <img
             className="bk-logo"
             src={a + '7908822ae946fb87.svg'}
-            alt="Bookory"
+            alt="BooKory"
           />
         </a>
         <form
@@ -151,6 +151,15 @@ export function Header() {
           )}
         </form>
         <div className="bk-head-actions">
+          {admin && (
+            <a
+              href="#/admin/dashboard"
+              className="bk-staff-link"
+              title="Vào trang quản trị"
+            >
+              <span>Quản trị</span>
+            </a>
+          )}
           <a href="#/favorites">
             <img src={a + 'fe86d74b7d440d0e.svg'} alt="" />
             <span>Yêu thích</span>
@@ -161,7 +170,9 @@ export function Header() {
             {totalQuantity > 0 && <b>{totalQuantity}</b>}
           </a>
           <a
-            href={logged ? (admin ? '#/admin/books' : '#/account') : '#/login'}
+            href={
+              logged ? (admin ? '#/admin/dashboard' : '#/account') : '#/login'
+            }
           >
             <img src={a + 'bb705632e8d81697.svg'} alt="" />
             <span>{logged ? user?.fullName : 'Đăng nhập'}</span>
@@ -212,37 +223,6 @@ export function Header() {
             {label}
           </a>
         ))}
-        {admin && (
-          <>
-            <a className="bk-staff-link" href="#/admin/books">
-              QL sách
-            </a>
-            {user?.role === 'Admin' && (
-              <a className="bk-staff-link" href="#/admin/categories">
-                Danh mục
-              </a>
-            )}
-            <a className="bk-staff-link" href="#/admin/inventory">
-              Kho
-            </a>
-            <a className="bk-staff-link" href="#/admin/orders">
-              Đơn hàng
-            </a>
-            {user?.role === 'Admin' && (
-              <a className="bk-staff-link" href="#/admin/promotions">
-                Ưu đãi
-              </a>
-            )}
-            {user?.role === 'Admin' && (
-              <a className="bk-staff-link" href="#/admin/banners">
-                Banner
-              </a>
-            )}
-            <a className="bk-staff-link" href="#/admin/settings">
-              Phí vận chuyển
-            </a>
-          </>
-        )}
       </nav>
       {logoutError && (
         <p role="alert" className="bk-wrap bk-notice">

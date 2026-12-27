@@ -19,6 +19,22 @@ import type {
   PaymentStatus,
 } from '../../types/order'
 
+function getOrderBadgeClass(status: OrderStatus): string {
+  switch (status) {
+    case 'COMPLETED':
+      return 'bg-[#ECFDF5] text-[#15803D] border-[#A7F3D0]'
+    case 'CANCELLED':
+      return 'bg-[#FFF0ED] text-[#B83A2E] border-[#F65D4E]/40'
+    case 'SHIPPING':
+      return 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+    case 'PROCESSING':
+    case 'CONFIRMED':
+      return 'bg-[#FEFCE8] text-[#854D0E] border-[#FDE047]'
+    default:
+      return 'bg-[#FAF7F2] text-[#666666] border-[#E8E1D8]'
+  }
+}
+
 export function AdminOrdersPage() {
   const { user, status: authStatus } = useAuth()
   const isStaffOrAdmin =
@@ -125,72 +141,65 @@ export function AdminOrdersPage() {
 
   if (authStatus === 'loading') {
     return (
-      <main className="flex-1 w-full bg-[#F8F8F5] py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="border border-[#D4D1C7] bg-white p-10 animate-pulse h-40" />
-        </div>
+      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="max-w-7xl mx-auto rounded-xl border border-[#E8E1D8] bg-white p-10 animate-pulse h-40" />
       </main>
     )
   }
 
   if (!isStaffOrAdmin) {
     return (
-      <main className="flex-1 w-full bg-[#F8F8F5] py-16">
-        <div className="max-w-xl mx-auto px-4">
-          <div className="border-[1.5px] border-[#111111] bg-white p-8 space-y-4">
-            <p className="font-mono text-xs font-bold uppercase text-[#D9381E]">403 / QUẢN TRỊ</p>
-            <h1 className="text-2xl font-black uppercase text-[#111111]">
-              Yêu cầu quyền Staff hoặc Admin
-            </h1>
-            <p className="text-sm text-[#555550]">
-              Trang quản lý đơn hàng chỉ dành cho nhân viên (Staff) và quản trị viên (Admin).
-            </p>
-            <a
-              href="#/discover"
-              className="inline-block px-5 py-2.5 bg-[#111111] text-white font-mono text-xs font-bold uppercase"
-            >
-              Về trang chủ
-            </a>
-          </div>
+      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="max-w-xl mx-auto mt-8 rounded-xl border border-[#E8E1D8] bg-white p-8 space-y-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#B83A2E]">
+            Yêu cầu quyền quản trị
+          </p>
+          <h1 className="text-2xl font-bold text-[#1E1E1E]">
+            Yêu cầu quyền Nhân viên hoặc Quản trị viên
+          </h1>
+          <p className="text-sm text-[#666666]">
+            Trang quản lý đơn hàng chỉ dành cho nhân viên (Staff) và quản trị viên (Admin).
+          </p>
+          <a
+            href="#/login?redirect=%23%2Fadmin%2Forders"
+            className="inline-block px-5 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-sm font-semibold"
+          >
+            Đăng nhập
+          </a>
         </div>
       </main>
     )
   }
 
   return (
-    <main className="flex-1 w-full bg-[#F8F8F5] py-10 sm:py-14">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="pb-5 border-b-[1.5px] border-[#111111] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#555550]">
-              ADMIN / QUẢN LÝ ĐƠN HÀNG
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B83A2E]">
+              Vận hành &amp; Bán hàng
             </p>
-            <h1 className="text-3xl sm:text-4xl font-black uppercase text-[#111111] tracking-tight">
-              Điều phối đơn hàng
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1E1E1E]">
+              Quản lý đơn hàng
             </h1>
+            <p className="text-sm text-[#666666]">
+              Theo dõi, lọc và cập nhật trạng thái xử lý cho từng đơn đặt sách.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="#/admin/settings"
-              className="px-4 py-2 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
-            >
-              Cấu hình phí ship
-            </a>
-            <button
-              type="button"
-              onClick={() => void loadOrders()}
-              disabled={loading}
-              className="px-4 py-2 bg-[#111111] hover:bg-[#D9381E] text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-45 cursor-pointer"
-            >
-              Làm mới
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void loadOrders()}
+            disabled={loading}
+            className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer"
+          >
+            Làm mới danh sách
+          </button>
         </div>
 
         {/* Filter Bar */}
-        <section className="bg-white border border-[#111111] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+        <section className="rounded-xl bg-white border border-[#E8E1D8] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center shadow-xs">
           <input
             id="admin-order-search"
             name="search"
@@ -199,7 +208,7 @@ export function AdminOrdersPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Mã đơn, người nhận, SĐT..."
             aria-label="Tìm đơn hàng"
-            className="lg:col-span-2 px-3 py-2 text-xs bg-[#F8F8F5] border border-[#111111] rounded-none focus:outline-hidden focus:bg-white"
+            className="lg:col-span-2 px-3.5 py-2.5 text-xs bg-[#FAF7F2] border border-[#E8E1D8] rounded-xl focus:outline-hidden focus:bg-white focus:border-[#F65D4E]"
           />
 
           <select
@@ -211,7 +220,7 @@ export function AdminOrdersPage() {
               setPage(1)
             }}
             aria-label="Lọc trạng thái đơn hàng"
-            className="px-3 py-2 text-xs bg-white border border-[#111111] rounded-none"
+            className="px-3 py-2.5 text-xs bg-[#FAF7F2] border border-[#E8E1D8] rounded-xl"
           >
             <option value="">Tất cả trạng thái đơn</option>
             <option value="PENDING_PAYMENT">Chờ thanh toán</option>
@@ -231,7 +240,7 @@ export function AdminOrdersPage() {
               setPage(1)
             }}
             aria-label="Lọc trạng thái thanh toán"
-            className="px-3 py-2 text-xs bg-white border border-[#111111] rounded-none"
+            className="px-3 py-2.5 text-xs bg-[#FAF7F2] border border-[#E8E1D8] rounded-xl"
           >
             <option value="">Tất cả trạng thái TT</option>
             <option value="PENDING">Chưa thanh toán</option>
@@ -250,14 +259,17 @@ export function AdminOrdersPage() {
               setPage(1)
             }}
             aria-label="Lọc phương thức thanh toán"
-            className="px-3 py-2 text-xs bg-white border border-[#111111] rounded-none"
+            className="px-3 py-2.5 text-xs bg-[#FAF7F2] border border-[#E8E1D8] rounded-xl"
           >
             <option value="">COD &amp; VNPAY</option>
             <option value="COD">COD</option>
             <option value="VNPAY">VNPAY</option>
           </select>
 
-          <label htmlFor="admin-only-review" className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer select-none">
+          <label
+            htmlFor="admin-only-review"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#1E1E1E] cursor-pointer select-none px-1"
+          >
             <input
               id="admin-only-review"
               name="requiresReview"
@@ -267,43 +279,43 @@ export function AdminOrdersPage() {
                 setOnlyReview(e.target.checked)
                 setPage(1)
               }}
-              className="accent-[#D9381E]"
+              className="accent-[#F65D4E]"
             />
             <span>Cần soát xét</span>
           </label>
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Orders Table */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex items-center justify-between font-mono text-xs text-[#555550] uppercase">
-              <span>TỔNG CỘNG {totalCount} ĐƠN HÀNG</span>
-              <span>TRANG {page} / {Math.max(1, totalPages)}</span>
+          {/* Left: Orders List */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex items-center justify-between text-xs text-[#666666] font-medium px-1">
+              <span>Tổng cộng <strong className="text-[#1E1E1E]">{totalCount}</strong> đơn hàng</span>
+              <span>Trang {page} / {Math.max(1, totalPages)}</span>
             </div>
 
             {loading ? (
-              <div className="border border-[#D4D1C7] bg-white p-6 space-y-3 animate-pulse">
+              <div className="rounded-xl border border-[#E8E1D8] bg-white p-6 space-y-3 animate-pulse">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-16 bg-[#ECEAE3]" />
+                  <div key={i} className="h-16 rounded-lg bg-[#FAF7F2]" />
                 ))}
               </div>
             ) : error ? (
-              <div role="alert" className="border-[1.5px] border-[#D9381E] bg-white p-6 space-y-3">
-                <p className="text-sm font-bold text-[#D9381E]">{error}</p>
+              <div role="alert" className="rounded-xl border border-[#F65D4E]/40 bg-[#FFF0ED] p-6 space-y-3">
+                <p className="text-sm font-semibold text-[#B83A2E]">{error}</p>
                 <button
                   type="button"
                   onClick={() => void loadOrders()}
-                  className="px-4 py-2 bg-[#111111] text-white font-mono text-xs font-bold uppercase cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#F65D4E] text-white text-xs font-semibold cursor-pointer"
                 >
                   Thử lại
                 </button>
               </div>
             ) : orders.length === 0 ? (
-              <div className="border border-[#111111] bg-white p-10 text-center text-sm text-[#555550]">
+              <div className="rounded-xl border border-[#E8E1D8] bg-white p-10 text-center text-sm text-[#666666]">
                 Không tìm thấy đơn hàng nào khớp bộ lọc.
               </div>
             ) : (
-              <div className="border-[1.5px] border-[#111111] bg-white divide-y divide-[#D4D1C7]">
+              <div className="rounded-xl border border-[#E8E1D8] bg-white divide-y divide-[#E8E1D8] overflow-hidden shadow-xs">
                 {orders.map((order) => {
                   const isSelected = selectedOrderId === order.id
                   return (
@@ -312,36 +324,38 @@ export function AdminOrdersPage() {
                       type="button"
                       onClick={() => void openDetail(order.id)}
                       className={`w-full text-left p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer ${
-                        isSelected ? 'bg-[#F0EFEA]' : 'bg-white hover:bg-[#F8F8F5]'
+                        isSelected ? 'bg-[#FFF0ED]/70' : 'bg-white hover:bg-[#FAF7F2]'
                       }`}
                     >
-                      <div className="space-y-1 min-w-0">
+                      <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-[#111111]">
+                          <span className="font-mono text-sm font-bold text-[#1E1E1E]">
                             {order.orderCode}
                           </span>
-                          <span className="px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase border border-[#111111]">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getOrderBadgeClass(order.orderStatus)}`}
+                          >
                             {getOrderStatusLabel(order.orderStatus)}
                           </span>
-                          <span className="px-1.5 py-0.5 font-mono text-[10px] uppercase border border-[#D4D1C7] text-[#555550]">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] border border-[#E8E1D8] bg-[#FAF7F2] text-[#666666]">
                             {order.paymentMethod} • {getPaymentStatusLabel(order.paymentStatus)}
                           </span>
                           {order.requiresReview && (
-                            <span className="px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase bg-[#D9381E] text-white">
-                              SOÁT XÉT
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#F65D4E] text-white">
+                              Soát xét
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#555550] truncate">
+                        <p className="text-xs text-[#666666] truncate">
                           {order.receiverName} ({order.receiverPhone}) • {formatDateTimeVi(order.createdAt)}
                         </p>
                       </div>
 
                       <div className="text-left sm:text-right shrink-0">
-                        <p className="font-mono text-sm font-bold text-[#111111] tabular-nums">
+                        <p className="text-sm font-bold text-[#B83A2E] tabular-nums">
                           {formatPriceVnd(order.totalAmount)}
                         </p>
-                        <p className="font-mono text-[10px] text-[#555550]">{order.totalItems} cuốn</p>
+                        <p className="text-[11px] text-[#666666]">{order.totalItems} cuốn</p>
                       </div>
                     </button>
                   )
@@ -355,7 +369,7 @@ export function AdminOrdersPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="px-3.5 py-2 border border-[#111111] bg-white font-mono text-xs font-bold uppercase disabled:opacity-35 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-semibold text-[#1E1E1E] disabled:opacity-40 cursor-pointer"
                 >
                   Trước
                 </button>
@@ -363,7 +377,7 @@ export function AdminOrdersPage() {
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3.5 py-2 border border-[#111111] bg-white font-mono text-xs font-bold uppercase disabled:opacity-35 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E8E1D8] bg-white text-xs font-semibold text-[#1E1E1E] disabled:opacity-40 cursor-pointer"
                 >
                   Sau
                 </button>
@@ -372,47 +386,49 @@ export function AdminOrdersPage() {
           </div>
 
           {/* Right: Selected Order Detail & Fulfillment Transitions */}
-          <aside className="lg:col-span-5 bg-white border-[1.5px] border-[#111111] sticky top-24">
-            <div className="px-5 py-3.5 border-b border-[#111111] bg-[#F0EFEA] font-mono text-xs font-bold uppercase tracking-[0.16em]">
+          <aside className="lg:col-span-5 rounded-xl bg-white border border-[#E8E1D8] overflow-hidden shadow-xs sticky top-20">
+            <div className="px-5 py-3.5 border-b border-[#E8E1D8] bg-[#FAF7F2] text-xs font-bold uppercase tracking-wider text-[#B83A2E]">
               Chi tiết &amp; Xử lý trạng thái
             </div>
 
             {!selectedOrderId ? (
-              <div className="p-8 text-center text-xs text-[#555550]">
+              <div className="p-8 text-center text-xs text-[#666666]">
                 Chọn một đơn hàng ở danh sách bên trái để xem chi tiết và cập nhật trạng thái xử lý.
               </div>
             ) : detailLoading || !selectedOrder ? (
               <div className="p-8 animate-pulse space-y-3">
-                <div className="h-5 w-40 bg-[#E6E4DC]" />
-                <div className="h-24 bg-[#ECEAE3]" />
+                <div className="h-5 w-40 bg-[#F6EDE0] rounded" />
+                <div className="h-24 bg-[#FAF7F2] rounded" />
               </div>
             ) : (
               <div className="p-5 space-y-5">
                 {actionFeedback && (
                   <div
                     role="status"
-                    className={`border px-3.5 py-2.5 text-xs font-medium ${
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                       actionFeedback.type === 'success'
-                        ? 'bg-[#EEF5F1] border-[#1F4E3D] text-[#1F4E3D]'
-                        : 'bg-[#FDF4F3] border-[#D9381E] text-[#D9381E]'
+                        ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]'
+                        : 'bg-[#FFF0ED] border-[#F65D4E]/40 text-[#B83A2E]'
                     }`}
                   >
                     {actionFeedback.text}
                   </div>
                 )}
 
-                <div className="space-y-1 pb-4 border-b border-[#D4D1C7]">
-                  <p className="font-mono text-base font-bold text-[#111111]">{selectedOrder.orderCode}</p>
-                  <p className="text-xs text-[#555550]">
-                    Trạng thái đơn: <strong className="text-[#111111]">{getOrderStatusLabel(selectedOrder.orderStatus)}</strong> •
-                    Thanh toán: <strong className="text-[#111111]">{getPaymentStatusLabel(selectedOrder.paymentStatus)}</strong>
+                <div className="space-y-1 pb-4 border-b border-[#E8E1D8]">
+                  <p className="font-mono text-base font-bold text-[#1E1E1E]">{selectedOrder.orderCode}</p>
+                  <p className="text-xs text-[#666666]">
+                    Trạng thái đơn:{' '}
+                    <strong className="text-[#1E1E1E]">{getOrderStatusLabel(selectedOrder.orderStatus)}</strong> •
+                    Thanh toán:{' '}
+                    <strong className="text-[#1E1E1E]">{getPaymentStatusLabel(selectedOrder.paymentStatus)}</strong>
                   </p>
-                  <p className="text-xs text-[#555550]">
+                  <p className="text-xs text-[#666666]">
                     {getPaymentMethodLabel(selectedOrder.payment.method)}
                     {selectedOrder.payment.txnRef ? ` • ${selectedOrder.payment.txnRef}` : ''}
                   </p>
                   {selectedOrder.payment.requiresReview && (
-                    <p className="text-xs font-bold text-[#D9381E] pt-1">
+                    <p className="text-xs font-semibold text-[#B83A2E] pt-1">
                       ⚠ Đơn VNPAY đã thanh toán và bị hủy — cần soát xét hoàn tiền.
                     </p>
                   )}
@@ -420,40 +436,44 @@ export function AdminOrdersPage() {
 
                 {/* Shipping Info */}
                 <div className="text-xs space-y-1">
-                  <p className="font-mono text-[10px] uppercase text-[#555550]">Giao tới</p>
-                  <p className="font-bold text-[#111111]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">
+                    Thông tin giao hàng
+                  </p>
+                  <p className="font-semibold text-[#1E1E1E]">
                     {selectedOrder.receiverName} — {selectedOrder.receiverPhone}
                   </p>
-                  <p className="text-[#555550]">
+                  <p className="text-[#666666]">
                     {selectedOrder.addressLine}, {selectedOrder.ward}, {selectedOrder.district}, {selectedOrder.province}
                   </p>
                 </div>
 
                 {/* Items */}
-                <div className="border-t border-[#D4D1C7] pt-3 space-y-2">
-                  <p className="font-mono text-[10px] uppercase text-[#555550]">Sản phẩm</p>
-                  <ul className="divide-y divide-[#ECEAE3] text-xs">
+                <div className="border-t border-[#E8E1D8] pt-3 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">
+                    Sản phẩm
+                  </p>
+                  <ul className="divide-y divide-[#F6EDE0] text-xs">
                     {selectedOrder.items.map((item) => (
                       <li key={item.id} className="py-1.5 flex justify-between gap-2">
-                        <span className="truncate">
+                        <span className="truncate text-[#1E1E1E]">
                           {item.bookTitleSnapshot} <strong className="font-mono">×{item.quantity}</strong>
                         </span>
-                        <span className="font-mono font-bold shrink-0 tabular-nums">
+                        <span className="font-semibold shrink-0 tabular-nums text-[#1E1E1E]">
                           {formatPriceVnd(item.lineTotal)}
                         </span>
                       </li>
                     ))}
                   </ul>
-                  <div className="pt-2 border-t border-[#111111] flex justify-between font-mono text-xs font-bold">
-                    <span>TỔNG (GỒM SHIP {formatPriceVnd(selectedOrder.shippingFee)})</span>
-                    <span className="tabular-nums">{formatPriceVnd(selectedOrder.totalAmount)}</span>
+                  <div className="pt-2.5 border-t border-[#E8E1D8] flex justify-between text-xs font-bold text-[#1E1E1E]">
+                    <span>Tổng cộng (gồm ship {formatPriceVnd(selectedOrder.shippingFee)})</span>
+                    <span className="tabular-nums text-[#B83A2E]">{formatPriceVnd(selectedOrder.totalAmount)}</span>
                   </div>
                 </div>
 
                 {/* State Machine Action Controls */}
-                <div className="pt-3 border-t border-[#D4D1C7] space-y-2.5">
-                  <p className="font-mono text-[10px] uppercase text-[#555550]">
-                    Chuyển trạng thái hợp lệ
+                <div className="pt-3 border-t border-[#E8E1D8] space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">
+                    Cập nhật trạng thái đơn hàng
                   </p>
 
                   {selectedOrder.orderStatus === 'CONFIRMED' && (
@@ -461,9 +481,9 @@ export function AdminOrdersPage() {
                       type="button"
                       disabled={updatingStatus}
                       onClick={() => void handleTransition('PROCESSING')}
-                      className="w-full py-2.5 bg-[#111111] hover:bg-[#1F4E3D] text-white font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-45 cursor-pointer transition-colors"
+                      className="w-full py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-semibold disabled:opacity-45 cursor-pointer transition-colors"
                     >
-                      Chuyển Đang xử lý (PROCESSING)
+                      Chuyển Đang xử lý
                     </button>
                   )}
 
@@ -472,9 +492,9 @@ export function AdminOrdersPage() {
                       type="button"
                       disabled={updatingStatus}
                       onClick={() => void handleTransition('SHIPPING')}
-                      className="w-full py-2.5 bg-[#111111] hover:bg-[#1F4E3D] text-white font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-45 cursor-pointer transition-colors"
+                      className="w-full py-2.5 rounded-xl bg-[#F65D4E] hover:bg-[#DF4B3E] text-white text-xs font-semibold disabled:opacity-45 cursor-pointer transition-colors"
                     >
-                      Xuất kho &amp; Giao hàng (SHIPPING)
+                      Xuất kho &amp; Bắt đầu giao hàng
                     </button>
                   )}
 
@@ -483,9 +503,9 @@ export function AdminOrdersPage() {
                       type="button"
                       disabled={updatingStatus}
                       onClick={() => void handleTransition('COMPLETED')}
-                      className="w-full py-2.5 bg-[#1F4E3D] hover:bg-[#111111] text-white font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-45 cursor-pointer transition-colors"
+                      className="w-full py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold disabled:opacity-45 cursor-pointer transition-colors"
                     >
-                      Xác nhận Hoàn tất (COMPLETED)
+                      Xác nhận Hoàn tất đơn hàng
                     </button>
                   )}
 
@@ -496,15 +516,15 @@ export function AdminOrdersPage() {
                       type="button"
                       disabled={updatingStatus}
                       onClick={() => void handleTransition('CANCELLED')}
-                      className="w-full py-2.5 border border-[#D9381E] text-[#D9381E] hover:bg-[#D9381E] hover:text-white font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-45 cursor-pointer transition-colors"
+                      className="w-full py-2.5 rounded-xl border border-[#F65D4E] bg-[#FFF0ED] text-[#B83A2E] hover:bg-[#F65D4E] hover:text-white text-xs font-semibold disabled:opacity-45 cursor-pointer transition-colors"
                     >
-                      Hủy đơn &amp; Giải phóng tồn kho (CANCELLED)
+                      Hủy đơn &amp; Hoàn trả tồn kho
                     </button>
                   )}
 
                   {(selectedOrder.orderStatus === 'COMPLETED' ||
                     selectedOrder.orderStatus === 'CANCELLED') && (
-                    <p className="text-xs text-[#555550] font-mono">
+                    <p className="text-xs text-[#666666]">
                       Đơn hàng đã ở trạng thái kết thúc, không còn bước chuyển tiếp.
                     </p>
                   )}

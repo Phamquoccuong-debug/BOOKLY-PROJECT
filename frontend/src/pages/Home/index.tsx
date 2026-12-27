@@ -215,7 +215,7 @@ export function Home({ offers = false }: { offers?: boolean }) {
           </div>
           <div className="bk-offer-banner">
             <div>
-              <p>BOOKORY / THÁNG 12</p>
+              <p>BooKory / THÁNG 12</p>
               <h1>Ưu đãi sách</h1>
               <p>Khám phá mã ưu đãi đang hoạt động trong hệ thống.</p>
             </div>
@@ -294,8 +294,8 @@ export function Home({ offers = false }: { offers?: boolean }) {
       <section className="bk-wrap bk-service">
         {[
           ['Giao hàng nhanh', 'Giao tận tay, trọn niềm vui đọc.'],
-          ['Hỗ trợ đổi trả', 'Liên hệ để biết chính sách áp dụng.'],
-          ['Thanh toán COD / VNPAY', 'VNPAY đang chạy ở chế độ mô phỏng.'],
+          ['Hỗ trợ đổi trả', 'Đổi trả linh hoạt trong 7 ngày với sách lỗi.'],
+          ['Thanh toán linh hoạt', 'Hỗ trợ thanh toán trực tuyến VNPAY và COD.'],
           ['Sách chính hãng', 'Nguồn sách uy tín từ nhà xuất bản.'],
         ].map(([x, y], i) => (
           <div key={x}>
