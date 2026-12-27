@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import { getActiveCategories } from '../../services/categoryService'
@@ -136,7 +137,9 @@ export function Header() {
                   href={'#/books/' + b.id}
                   onClick={() => setFocus(false)}
                 >
-                  {b.coverImageUrl && <img src={b.coverImageUrl} alt="" />}
+                  {b.coverImageUrl && (
+                    <img src={resolveMediaUrl(b.coverImageUrl)} alt="" />
+                  )}
                   <span>
                     {b.title}
                     <small>{b.authors.join(', ')}</small>
@@ -228,6 +231,11 @@ export function Header() {
             {user?.role === 'Admin' && (
               <a className="bk-staff-link" href="#/admin/promotions">
                 Ưu đãi
+              </a>
+            )}
+            {user?.role === 'Admin' && (
+              <a className="bk-staff-link" href="#/admin/banners">
+                Banner
               </a>
             )}
             <a className="bk-staff-link" href="#/admin/settings">

@@ -1,6 +1,8 @@
 import { BookReviewSection } from './components/BookReviewSection'
+import { BookPreviewModal } from './components/BookPreviewModal'
 import { FavoriteButton } from '../../components/ui/FavoriteButton'
 import { useEffect, useState } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import {
@@ -20,6 +22,7 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
   const [tab, setTab] = useState('desc')
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const customer = status === 'authenticated' && user?.role === 'Customer'
   const staff = status === 'authenticated' && !customer
   useEffect(() => {
@@ -85,7 +88,7 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
       <div className="bk-detail-top">
         <div className="bk-detail-cover">
           {book.coverImageUrl ? (
-            <img src={book.coverImageUrl} alt={book.title} />
+            <img src={resolveMediaUrl(book.coverImageUrl)} alt={book.title} />
           ) : (
             book.title
           )}
@@ -166,6 +169,17 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
               <FavoriteButton bookId={book.id} className="bk-heart-inline" />
             </div>
           )}
+          {(book.hasPreview || (book.previewPageCount ?? 0) > 0) && (
+            <div style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="bk-outline"
+                onClick={() => setPreviewOpen(true)}
+              >
+                📖 Đọc thử ({book.previewPageCount || 1} trang)
+              </button>
+            </div>
+          )}
           <div className="bk-delivery">
             🚚 Phí vận chuyển được tính khi đặt hàng
           </div>
@@ -236,6 +250,13 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
           ))}
         </div>
       </section>
+      {previewOpen && (
+        <BookPreviewModal
+          bookId={book.id}
+          bookTitle={book.title}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </main>
   )
 }

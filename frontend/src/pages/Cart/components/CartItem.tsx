@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { resolveMediaUrl } from '../../../config/api'
 import { formatPriceVnd } from '../../../services/bookService'
 import { MAX_CART_ITEM_QUANTITY, type CartItem as CartItemType } from '../../../types/cart'
 
@@ -38,7 +39,7 @@ export function CartItem({ item, pending, onUpdateQuantity, onRemove }: CartItem
       >
         {item.coverImageUrl ? (
           <img
-            src={item.coverImageUrl}
+            src={resolveMediaUrl(item.coverImageUrl)}
             alt={item.title}
             className="w-full h-full object-cover"
           />

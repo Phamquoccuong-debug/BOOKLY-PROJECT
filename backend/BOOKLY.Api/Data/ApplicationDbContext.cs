@@ -32,6 +32,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<Promotion> Promotions => Set<Promotion>();
     public DbSet<BookReview> BookReviews => Set<BookReview>();
+    public DbSet<BookPreviewPage> BookPreviewPages => Set<BookPreviewPage>();
+    public DbSet<HeroBanner> HeroBanners => Set<HeroBanner>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -731,6 +733,95 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .WithMany()
                 .HasForeignKey(s => s.UpdatedBy)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── BookPreviewPage Configuration ───────────────────────────────────
+        builder.Entity<BookPreviewPage>(entity =>
+        {
+            entity.ToTable("BookPreviewPages", t =>
+            {
+                t.HasCheckConstraint("CK_BookPreviewPages_PageNumber", "[PageNumber] BETWEEN 1 AND 5");
+            });
+
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.BookId)
+                .IsRequired();
+
+            entity.Property(p => p.PageNumber)
+                .IsRequired();
+
+            entity.Property(p => p.Title)
+                .HasMaxLength(150);
+
+            entity.Property(p => p.Content);
+
+            entity.Property(p => p.ImageUrl)
+                .HasMaxLength(1000);
+
+            entity.Property(p => p.CreatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(p => p.UpdatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasIndex(p => new { p.BookId, p.PageNumber })
+                .IsUnique()
+                .HasDatabaseName("UQ_BookPreviewPages_BookId_PageNumber");
+
+            entity.HasOne(p => p.Book)
+                .WithMany(b => b.PreviewPages)
+                .HasForeignKey(p => p.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── HeroBanner Configuration ────────────────────────────────────────
+        builder.Entity<HeroBanner>(entity =>
+        {
+            entity.ToTable("HeroBanners");
+
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.Eyebrow)
+                .HasMaxLength(120);
+
+            entity.Property(b => b.Title)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(b => b.Subtitle)
+                .HasMaxLength(400);
+
+            entity.Property(b => b.ImageUrl)
+                .IsRequired()
+                .HasMaxLength(1000);
+
+            entity.Property(b => b.CtaLabel)
+                .HasMaxLength(80);
+
+            entity.Property(b => b.CtaLink)
+                .HasMaxLength(300);
+
+            entity.Property(b => b.DisplayOrder)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(b => b.IsActive)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            entity.Property(b => b.CreatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(b => b.UpdatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasIndex(b => new { b.IsActive, b.DisplayOrder })
+                .HasDatabaseName("IX_HeroBanners_IsActive_DisplayOrder");
         });
     }
 

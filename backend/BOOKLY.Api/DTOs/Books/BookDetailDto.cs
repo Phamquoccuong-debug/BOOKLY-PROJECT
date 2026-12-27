@@ -24,6 +24,8 @@ public class BookDetailDto
     public int ReviewCount { get; set; }
     public double? AverageRating { get; set; }
     public long SoldQuantity { get; set; }
+    public bool HasPreview { get; set; }
+    public int PreviewPageCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

@@ -1,6 +1,7 @@
 import { VoucherBox } from '../../components/ui/VoucherBox'
 import { useVoucherQuote } from '../../components/ui/useVoucherQuote'
 import { useEffect, useState } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import { formatPriceVnd } from '../../services/bookService'
@@ -146,7 +147,7 @@ export function CartPage() {
                       />
                       <a href={'#/books/' + i.bookId}>
                         {i.coverImageUrl && (
-                          <img src={i.coverImageUrl} alt={i.title} />
+                          <img src={resolveMediaUrl(i.coverImageUrl)} alt={i.title} />
                         )}
                       </a>
                       <div>

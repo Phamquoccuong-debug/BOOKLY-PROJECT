@@ -192,6 +192,14 @@ try {
         totalAmount: subtotal + 25000 - discountAmount,
       })
     }
+    if (p === '/api/banners') return send([])
+    if (/^\/api\/books\/\d+\/preview$/.test(p)) {
+      const id = Number(p.split('/')[3])
+      const b = books.find((item) => item.id === id)
+      return b
+        ? send({ bookId: b.id, bookTitle: b.title, pages: [] })
+        : send({}, 404)
+    }
     if (p === '/api/categories') return send(category)
     if (p === '/api/books') {
       let data = books.filter(
@@ -227,6 +235,8 @@ try {
         pages: 120,
         publisherId: 1,
         publisherName: 'Nhà xuất bản mẫu',
+        hasPreview: false,
+        previewPageCount: 0,
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       })

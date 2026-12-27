@@ -24,4 +24,5 @@ public class Book
     public virtual ICollection<InventoryLog> InventoryLogs { get; set; } = new List<InventoryLog>();
     public virtual ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+    public virtual ICollection<BookPreviewPage> PreviewPages { get; set; } = new List<BookPreviewPage>();
 }

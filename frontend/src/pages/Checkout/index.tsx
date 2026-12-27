@@ -1,6 +1,7 @@
 import { VoucherBox } from '../../components/ui/VoucherBox'
 import { useVoucherQuote } from '../../components/ui/useVoucherQuote'
 import { useEffect, useState, type FormEvent } from 'react'
+import { resolveMediaUrl } from '../../config/api'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import { getAddresses, type Address } from '../../services/accountService'
@@ -270,7 +271,9 @@ export function CheckoutPage() {
               <div className="bk-checkout-items">
                 {items.map((i) => (
                   <div key={i.bookId}>
-                    {i.coverImageUrl && <img src={i.coverImageUrl} alt="" />}
+                    {i.coverImageUrl && (
+                      <img src={resolveMediaUrl(i.coverImageUrl)} alt="" />
+                    )}
                     <span>
                       {i.title}
                       <small>x{i.quantity}</small>
