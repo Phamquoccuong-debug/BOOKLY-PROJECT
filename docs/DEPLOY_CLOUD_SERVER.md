@@ -44,6 +44,7 @@ nano .env
 - `MSSQL_SA_PASSWORD`: mật khẩu mạnh (chữ hoa, chữ thường, số, ký tự đặc biệt).
 - `APP_ORIGIN`: tên miền thực tế của bạn (ví dụ `https://bookory.example.com`).
 - `STORAGE_PROVIDER=Cloudinary` cùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` lấy từ trang quản trị Cloudinary.
+- `EMAIL_PROVIDER=Smtp`, `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USERNAME=<gmail-cua-ban>`, `EMAIL_PASSWORD=<App Password 16 ký tự từ Google Account → Security → App Passwords>` để gửi mã OTP 6 chữ số thật cho Đăng ký & Quên mật khẩu.
 - `SEED_DEMO_ADMIN=true` cho **lần khởi chạy đầu tiên** nếu database mới hoàn toàn (sau khi đăng nhập và đổi mật khẩu hoặc tạo tài khoản Admin riêng, đổi lại `SEED_DEMO_ADMIN=false`).
 
 ---

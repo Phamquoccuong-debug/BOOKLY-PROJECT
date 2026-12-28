@@ -24,4 +24,8 @@ public class RegisterDto
     [Required(ErrorMessage = "Xác nhận mật khẩu là bắt buộc.")]
     [Compare(nameof(Password), ErrorMessage = "Mật khẩu xác nhận không khớp với mật khẩu đã nhập.")]
     public string ConfirmPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập mã xác thực OTP 6 chữ số đã gửi tới email.")]
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Mã xác thực OTP phải gồm đúng 6 chữ số.")]
+    public string OtpCode { get; set; } = string.Empty;
 }

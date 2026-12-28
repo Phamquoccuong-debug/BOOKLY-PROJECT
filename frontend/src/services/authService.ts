@@ -11,6 +11,8 @@ import { API_BASE_URL } from '../config/api'
 import type {
   LoginPayload,
   RegisterPayload,
+  ResetPasswordPayload,
+  OtpActionResult,
   AuthResult,
   CsrfTokenResponse,
   RegisterResponseData,
@@ -306,6 +308,7 @@ export async function register(payload: RegisterPayload): Promise<AuthResult> {
         email: payload.email,
         password: payload.password,
         confirmPassword: payload.confirmPassword,
+        otpCode: payload.otpCode,
       }),
     })
 
@@ -314,7 +317,7 @@ export async function register(payload: RegisterPayload): Promise<AuthResult> {
       const data = (await res.json()) as RegisterResponseData
       return {
         status: 'success',
-        message: data.message || 'Đăng ký tài khoản thành công! • Account registered successfully.',
+        message: data.message || 'Đăng ký tài khoản thành công!',
         data,
       }
     }
@@ -325,12 +328,20 @@ export async function register(payload: RegisterPayload): Promise<AuthResult> {
         status: 'email_taken',
         message:
           errorJson?.message ||
-          'Email này đã được sử dụng. Vui lòng đăng nhập hoặc chọn email khác. • This email is already registered.',
+          'Email này đã được sử dụng. Vui lòng đăng nhập hoặc chọn email khác.',
       }
     }
 
     if (res.status === 400) {
       const errorJson = await res.json().catch(() => null)
+      if (errorJson?.status === 'invalid_otp') {
+        return {
+          status: 'invalid_otp',
+          message:
+            errorJson?.message ||
+            'Mã xác thực OTP không hợp lệ hoặc đã hết hạn.',
+        }
+      }
       const errorList: string[] = []
 
       if (errorJson?.errors) {
@@ -370,7 +381,121 @@ export async function register(payload: RegisterPayload): Promise<AuthResult> {
     return {
       status: 'server_error',
       message:
-        'Không thể kết nối đến máy chủ backend (http://localhost:5000). Vui lòng đảm bảo backend đang hoạt động. • Unable to connect to backend server. Please verify backend is running.',
+        'Không thể kết nối đến máy chủ backend. Vui lòng thử lại sau.',
     }
   }
+}
+
+// ─── Email OTP & Password Recovery ────────────────────────────────────────────
+
+function extractErrorList(errorJson: Record<string, unknown> | null): string[] | undefined {
+  const raw = errorJson?.errors
+  if (!raw) return undefined
+  const list: string[] = []
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string') list.push(item)
+    }
+  } else if (typeof raw === 'object') {
+    for (const val of Object.values(raw as Record<string, unknown>)) {
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (typeof item === 'string') list.push(item)
+        }
+      } else if (typeof val === 'string') {
+        list.push(val)
+      }
+    }
+  }
+  return list.length > 0 ? list : undefined
+}
+
+async function postOtpEndpoint(
+  endpointPath: string,
+  body: unknown,
+): Promise<OtpActionResult> {
+  try {
+    const csrfData = await fetchCsrfToken()
+    if (!csrfData || !csrfData.csrfToken) {
+      return {
+        status: 'server_error',
+        message: 'Không thể thiết lập phiên bảo mật (lỗi CSRF). Vui lòng thử lại.',
+      }
+    }
+
+    const headerName = csrfData.headerName || 'X-CSRF-TOKEN'
+    const res = await fetch(`${API_BASE_URL}${endpointPath}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        [headerName]: csrfData.csrfToken,
+      },
+      body: JSON.stringify(body),
+    })
+
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null
+    const message =
+      typeof json?.message === 'string' && json.message
+        ? json.message
+        : `Yêu cầu thất bại (${res.status}).`
+
+    if (res.ok) {
+      return {
+        status: 'success',
+        message,
+        cooldownSeconds:
+          typeof json?.cooldownSeconds === 'number' ? json.cooldownSeconds : 60,
+      }
+    }
+
+    if (res.status === 409) {
+      return { status: 'email_taken', message }
+    }
+
+    if (res.status === 429) {
+      return {
+        status: 'cooldown',
+        message,
+        retryAfterSeconds:
+          typeof json?.retryAfterSeconds === 'number' ? json.retryAfterSeconds : 60,
+      }
+    }
+
+    if (res.status === 502) {
+      return { status: 'email_delivery_failed', message }
+    }
+
+    if (res.status === 400) {
+      const apiStatus = json?.status === 'invalid_otp' ? 'invalid_otp' : 'validation_error'
+      return {
+        status: apiStatus,
+        message,
+        errors: extractErrorList(json),
+      }
+    }
+
+    return { status: 'server_error', message }
+  } catch (error) {
+    console.error(`OTP endpoint ${endpointPath} error:`, error)
+    return {
+      status: 'server_error',
+      message: 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.',
+    }
+  }
+}
+
+export function sendRegisterOtp(email: string): Promise<OtpActionResult> {
+  return postOtpEndpoint('/api/auth/register/send-otp', { email })
+}
+
+export function requestPasswordResetOtp(email: string): Promise<OtpActionResult> {
+  return postOtpEndpoint('/api/auth/forgot-password', { email })
+}
+
+export function resetPasswordWithOtp(
+  payload: ResetPasswordPayload,
+): Promise<OtpActionResult> {
+  return postOtpEndpoint('/api/auth/reset-password', payload)
 }

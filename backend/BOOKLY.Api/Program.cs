@@ -63,6 +63,20 @@ builder.Services.AddScoped<IFileStorageService>(sp =>
         : sp.GetRequiredService<LocalFileStorageService>();
 });
 
+// Configure transactional Email & 6-digit OTP verification services (Console dev fallback or SMTP)
+builder.Services.Configure<EmailOptions>(
+    builder.Configuration.GetSection(EmailOptions.SectionName));
+builder.Services.AddScoped<ConsoleEmailService>();
+builder.Services.AddScoped<SmtpEmailService>();
+builder.Services.AddScoped<IEmailService>(sp =>
+{
+    var emailOptions = sp.GetRequiredService<IOptions<EmailOptions>>().Value;
+    return string.Equals(emailOptions.Provider, "Smtp", StringComparison.OrdinalIgnoreCase)
+        ? sp.GetRequiredService<SmtpEmailService>()
+        : sp.GetRequiredService<ConsoleEmailService>();
+});
+builder.Services.AddScoped<IEmailOtpService, EmailOtpService>();
+
 // Configure Database Context
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

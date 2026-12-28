@@ -248,6 +248,13 @@ export function LoginPage() {
                 />
                 <span>Ghi nhớ đăng nhập</span>
               </label>
+
+              <a
+                href="#/forgot-password"
+                className="text-xs font-semibold text-[#F65D4E] hover:text-[#B83A2E] hover:underline transition-colors"
+              >
+                Quên mật khẩu?
+              </a>
             </div>
 
             <button

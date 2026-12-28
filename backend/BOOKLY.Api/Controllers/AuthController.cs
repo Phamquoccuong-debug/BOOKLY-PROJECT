@@ -2,6 +2,7 @@ using BOOKLY.Api.Constants;
 using BOOKLY.Api.Data;
 using BOOKLY.Api.DTOs.Auth;
 using BOOKLY.Api.Entities;
+using BOOKLY.Api.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -19,6 +20,7 @@ public class AuthController : ControllerBase
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly ApplicationDbContext _context;
     private readonly IAntiforgery _antiforgery;
+    private readonly IEmailOtpService _emailOtpService;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
@@ -27,6 +29,7 @@ public class AuthController : ControllerBase
         RoleManager<ApplicationRole> roleManager,
         ApplicationDbContext context,
         IAntiforgery antiforgery,
+        IEmailOtpService emailOtpService,
         ILogger<AuthController> logger)
     {
         _userManager = userManager;
@@ -34,6 +37,7 @@ public class AuthController : ControllerBase
         _roleManager = roleManager;
         _context = context;
         _antiforgery = antiforgery;
+        _emailOtpService = emailOtpService;
         _logger = logger;
     }
 
@@ -53,13 +57,82 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Registers a new user account with default 'Customer' role inside an atomic database transaction.
-    /// Requires a valid Antiforgery (CSRF) token supplied in the 'X-CSRF-TOKEN' header along with the antiforgery cookie.
+    /// Sends a 6-digit email verification OTP before creating a new Customer account.
+    /// Rejects emails that are already registered and enforces a 60-second resend cooldown.
+    /// </summary>
+    [HttpPost("register/send-otp")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> SendRegisterOtp(
+        [FromBody] SendEmailOtpDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                status = "validation_error",
+                message = "Địa chỉ email không hợp lệ.",
+                errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+            });
+        }
+
+        var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+        var existingUser = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (existingUser != null)
+        {
+            return Conflict(new
+            {
+                status = "email_taken",
+                message = "Email này đã được sử dụng. Vui lòng chọn email khác hoặc đăng nhập."
+            });
+        }
+
+        var sendResult = await _emailOtpService.IssueAndSendOtpAsync(
+            normalizedEmail,
+            EmailOtpPurposes.Register,
+            cancellationToken);
+
+        if (sendResult.CooldownActive)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new
+            {
+                status = "cooldown",
+                retryAfterSeconds = sendResult.RetryAfterSeconds,
+                message = sendResult.ErrorMessage
+            });
+        }
+
+        if (!sendResult.Succeeded)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new
+            {
+                status = "email_delivery_failed",
+                message = sendResult.ErrorMessage ?? "Không thể gửi email xác thực lúc này."
+            });
+        }
+
+        return Ok(new
+        {
+            status = "otp_sent",
+            message = $"Đã gửi mã xác thực 6 chữ số tới {normalizedEmail}. Mã có hiệu lực trong {EmailOtpService.OtpExpiryMinutes} phút.",
+            expiresInSeconds = EmailOtpService.OtpExpiryMinutes * 60,
+            cooldownSeconds = EmailOtpService.ResendCooldownSeconds
+        });
+    }
+
+    /// <summary>
+    /// Registers a new user account with default 'Customer' role after verifying a valid 6-digit email OTP.
+    /// Executes OTP consumption, user creation, and role assignment inside an atomic database transaction.
     /// </summary>
     [HttpPost("register")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
-    public async Task<IActionResult> Register([FromBody] RegisterDto dto)
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterDto dto,
+        CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
         {
@@ -86,7 +159,23 @@ public class AuthController : ControllerBase
             });
         }
 
-        // 2. Verify that the default 'Customer' role exists
+        // 2. Verify 6-digit email OTP
+        var otpResult = await _emailOtpService.VerifyOtpAsync(
+            normalizedEmail,
+            EmailOtpPurposes.Register,
+            dto.OtpCode,
+            cancellationToken);
+
+        if (!otpResult.Succeeded || otpResult.MatchedEntity is null)
+        {
+            return BadRequest(new
+            {
+                status = "invalid_otp",
+                message = otpResult.ErrorMessage ?? "Mã xác thực OTP không hợp lệ."
+            });
+        }
+
+        // 3. Verify that the default 'Customer' role exists
         const string defaultRole = "Customer";
         if (!await _roleManager.RoleExistsAsync(defaultRole))
         {
@@ -98,25 +187,30 @@ public class AuthController : ControllerBase
             });
         }
 
-        // 3. Create user entity
+        // 4. Create user entity with verified email
+        var now = DateTime.UtcNow;
         var user = new ApplicationUser
         {
             UserName = normalizedEmail,
             Email = normalizedEmail,
+            EmailConfirmed = true,
             FullName = dto.FullName.Trim(),
             Status = "ACTIVE",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = now,
+            UpdatedAt = now
         };
 
-        // 4. Execute user creation and role assignment within an EF Core transaction to ensure atomicity
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        // 5. Execute OTP consumption, user creation, and role assignment within an atomic EF Core transaction
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            otpResult.MatchedEntity.ConsumedAt = now;
+            await _context.SaveChangesAsync(cancellationToken);
+
             var createResult = await _userManager.CreateAsync(user, dto.Password);
             if (!createResult.Succeeded)
             {
-                await transaction.RollbackAsync();
+                await transaction.RollbackAsync(cancellationToken);
                 return BadRequest(new
                 {
                     status = "registration_failed",
@@ -128,7 +222,7 @@ public class AuthController : ControllerBase
             var roleResult = await _userManager.AddToRoleAsync(user, defaultRole);
             if (!roleResult.Succeeded)
             {
-                await transaction.RollbackAsync();
+                await transaction.RollbackAsync(cancellationToken);
                 return BadRequest(new
                 {
                     status = "role_assignment_failed",
@@ -137,10 +231,10 @@ public class AuthController : ControllerBase
                 });
             }
 
-            await transaction.CommitAsync();
+            await transaction.CommitAsync(cancellationToken);
 
-            _logger.LogInformation("User '{Email}' (Id: {UserId}) registered successfully with role '{Role}'.",
-                user.Email, user.Id, defaultRole);
+            _logger.LogInformation("User '{Email}' (Id: {UserId}) registered successfully with verified email OTP.",
+                user.Email, user.Id);
 
             var response = new RegisterResponseDto
             {
@@ -148,19 +242,178 @@ public class AuthController : ControllerBase
                 FullName = user.FullName,
                 Email = user.Email!,
                 Role = defaultRole,
-                Message = "Đăng ký tài khoản thành công!"
+                Message = "Xác thực email và tạo tài khoản thành công!"
             };
 
             return StatusCode(StatusCodes.Status201Created, response);
         }
         catch (Exception ex)
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
             _logger.LogError(ex, "Unexpected error occurred during registration for {Email}", dto.Email);
             return StatusCode(StatusCodes.Status500InternalServerError, new
             {
                 status = "server_error",
                 message = "Đã xảy ra lỗi máy chủ trong quá trình xử lý đăng ký. Vui lòng thử lại sau."
+            });
+        }
+    }
+
+    /// <summary>
+    /// Initiates password recovery by sending a 6-digit OTP to an active account's email.
+    /// Always returns a generic success message when email syntax is valid to prevent account enumeration.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] SendEmailOtpDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                status = "validation_error",
+                message = "Địa chỉ email không hợp lệ.",
+                errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+            });
+        }
+
+        var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+
+        if (user is not null && string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            var sendResult = await _emailOtpService.IssueAndSendOtpAsync(
+                normalizedEmail,
+                EmailOtpPurposes.PasswordReset,
+                cancellationToken);
+
+            if (sendResult.CooldownActive)
+            {
+                return StatusCode(StatusCodes.Status429TooManyRequests, new
+                {
+                    status = "cooldown",
+                    retryAfterSeconds = sendResult.RetryAfterSeconds,
+                    message = sendResult.ErrorMessage
+                });
+            }
+
+            if (!sendResult.Succeeded)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new
+                {
+                    status = "email_delivery_failed",
+                    message = sendResult.ErrorMessage ?? "Không thể gửi email khôi phục lúc này."
+                });
+            }
+        }
+
+        return Ok(new
+        {
+            status = "otp_sent",
+            message = $"Nếu email {normalizedEmail} tồn tại và đang hoạt động, mã xác thực 6 chữ số đã được gửi tới hộp thư của bạn (hiệu lực {EmailOtpService.OtpExpiryMinutes} phút).",
+            expiresInSeconds = EmailOtpService.OtpExpiryMinutes * 60,
+            cooldownSeconds = EmailOtpService.ResendCooldownSeconds
+        });
+    }
+
+    /// <summary>
+    /// Resets a user's password after verifying a valid 6-digit OTP, rotates SecurityStamp to revoke old sessions,
+    /// and clears temporary failed-login lockout.
+    /// </summary>
+    [HttpPost("reset-password")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordWithOtpDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                status = "validation_error",
+                message = "Thông tin đặt lại mật khẩu không hợp lệ.",
+                errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+            });
+        }
+
+        var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+        var otpResult = await _emailOtpService.VerifyOtpAsync(
+            normalizedEmail,
+            EmailOtpPurposes.PasswordReset,
+            dto.OtpCode,
+            cancellationToken);
+
+        if (!otpResult.Succeeded || otpResult.MatchedEntity is null)
+        {
+            return BadRequest(new
+            {
+                status = "invalid_otp",
+                message = otpResult.ErrorMessage ?? "Mã xác thực OTP không hợp lệ hoặc đã hết hạn."
+            });
+        }
+
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (user is null || !string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new
+            {
+                status = "invalid_otp",
+                message = "Không thể đặt lại mật khẩu cho tài khoản này."
+            });
+        }
+
+        var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var identityResetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var resetResult = await _userManager.ResetPasswordAsync(user, identityResetToken, dto.NewPassword);
+            if (!resetResult.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return BadRequest(new
+                {
+                    status = "validation_error",
+                    message = "Mật khẩu mới không đáp ứng yêu cầu bảo mật.",
+                    errors = resetResult.Errors.Select(e => e.Description)
+                });
+            }
+
+            // Clear temporary lockout after successful verified reset
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+            user.UpdatedAt = now;
+            await _userManager.UpdateAsync(user);
+
+            otpResult.MatchedEntity.ConsumedAt = now;
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            _logger.LogInformation("Password reset completed via OTP for user '{Email}' (Id: {UserId}).", user.Email, user.Id);
+
+            return Ok(new
+            {
+                status = "success",
+                message = "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ."
+            });
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            _logger.LogError(ex, "Unexpected error resetting password for {Email}", normalizedEmail);
+            return StatusCode(StatusCodes.Status500InternalServerError, new
+            {
+                status = "server_error",
+                message = "Đã xảy ra lỗi máy chủ khi đặt lại mật khẩu. Vui lòng thử lại sau."
             });
         }
     }

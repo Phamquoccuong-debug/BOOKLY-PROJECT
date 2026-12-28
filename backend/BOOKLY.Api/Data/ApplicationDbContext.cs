@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<BookReview> BookReviews => Set<BookReview>();
     public DbSet<BookPreviewPage> BookPreviewPages => Set<BookPreviewPage>();
     public DbSet<HeroBanner> HeroBanners => Set<HeroBanner>();
+    public DbSet<EmailOtpCode> EmailOtpCodes => Set<EmailOtpCode>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -822,6 +823,44 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             entity.HasIndex(b => new { b.IsActive, b.DisplayOrder })
                 .HasDatabaseName("IX_HeroBanners_IsActive_DisplayOrder");
+        });
+
+        // ── EmailOtpCode Configuration ──────────────────────────────────────
+        builder.Entity<EmailOtpCode>(entity =>
+        {
+            entity.ToTable("EmailOtpCodes");
+
+            entity.HasKey(o => o.Id);
+
+            entity.Property(o => o.Email)
+                .IsRequired()
+                .HasMaxLength(256);
+
+            entity.Property(o => o.Purpose)
+                .IsRequired()
+                .HasMaxLength(30)
+                .IsUnicode(false);
+
+            entity.Property(o => o.CodeHash)
+                .IsRequired()
+                .HasMaxLength(64)
+                .IsUnicode(false);
+
+            entity.Property(o => o.ExpiresAt)
+                .IsRequired();
+
+            entity.Property(o => o.AttemptCount)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(o => o.ConsumedAt);
+
+            entity.Property(o => o.CreatedAt)
+                .IsRequired()
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.HasIndex(o => new { o.Email, o.Purpose, o.CreatedAt })
+                .HasDatabaseName("IX_EmailOtpCodes_Email_Purpose_CreatedAt");
         });
     }
 

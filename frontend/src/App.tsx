@@ -15,6 +15,7 @@ import { FavoritesContent } from './pages/Account/FavoritesContent'
 import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
+import { ForgotPasswordPage } from './pages/ForgotPassword'
 
 const AdminLayout = lazy(() =>
   import('./components/layout/AdminLayout').then((m) => ({
@@ -79,6 +80,7 @@ type AppRoute =
   | { name: 'order-detail'; orderId: string }
   | { name: 'login' }
   | { name: 'register' }
+  | { name: 'forgot-password' }
   | { name: 'admin-dashboard' }
   | { name: 'admin-categories' }
   | { name: 'admin-books' }
@@ -195,6 +197,10 @@ function parseHashRoute(hashString: string): AppRoute {
     return { name: 'register' }
   }
 
+  if (hash === '#forgot-password' || hash === '#/forgot-password') {
+    return { name: 'forgot-password' }
+  }
+
   return { name: 'home' }
 }
 
@@ -223,7 +229,9 @@ function App() {
   }, [])
 
   const isAuthRoute =
-    currentRoute.name === 'login' || currentRoute.name === 'register'
+    currentRoute.name === 'login' ||
+    currentRoute.name === 'register' ||
+    currentRoute.name === 'forgot-password'
   const isAdminRoute = currentRoute.name.startsWith('admin-')
 
   return (
@@ -295,6 +303,8 @@ function App() {
               <LoginPage />
             ) : currentRoute.name === 'register' ? (
               <RegisterPage />
+            ) : currentRoute.name === 'forgot-password' ? (
+              <ForgotPasswordPage />
             ) : (
               <Home />
             )}

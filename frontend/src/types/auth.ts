@@ -32,6 +32,31 @@ export interface RegisterPayload {
   email: string
   password: string
   confirmPassword: string
+  otpCode: string
+}
+
+export interface ResetPasswordPayload {
+  email: string
+  otpCode: string
+  newPassword: string
+  confirmPassword: string
+}
+
+export type OtpActionStatus =
+  | 'success'
+  | 'email_taken'
+  | 'cooldown'
+  | 'validation_error'
+  | 'invalid_otp'
+  | 'email_delivery_failed'
+  | 'server_error'
+
+export interface OtpActionResult {
+  status: OtpActionStatus
+  message: string
+  retryAfterSeconds?: number
+  cooldownSeconds?: number
+  errors?: string[]
 }
 
 // ─── Backend Response Contracts ───────────────────────────────────────────────
@@ -92,6 +117,7 @@ export type AuthServiceStatus =
   | 'invalid_credentials'
   | 'account_locked'
   | 'email_taken'
+  | 'invalid_otp'
   | 'validation_error'
   | 'invalid_csrf_token'
   | 'server_error'
