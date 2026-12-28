@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { OrderReviewModal } from '../../components/order/OrderReviewModal'
 import { useAuth } from '../../context/useAuth'
 import { formatPriceVnd } from '../../services/bookService'
+import { getOwnReview } from '../../services/reviewService'
 import {
   cancelMyOrder,
   formatDateTimeVi,
@@ -73,6 +75,9 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [reviewMap, setReviewMap] = useState<Record<number, number | null>>({})
+  const [reviewModalBookId, setReviewModalBookId] = useState<number | null>(null)
+  const [reviewTick, setReviewTick] = useState(0)
 
   const triggerReload = useCallback(() => {
     setRefreshTick((tick) => tick + 1)
@@ -109,6 +114,38 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
     order?.orderStatus === 'PENDING_PAYMENT' &&
     order.payment.method === 'VNPAY' &&
     order.payment.status === 'PENDING'
+
+  const canReviewOrder =
+    order?.orderStatus === 'COMPLETED' && order.paymentStatus === 'PAID'
+
+  useEffect(() => {
+    if (!canReviewOrder || !order) return
+    let active = true
+    const uniqueBookIds = Array.from(new Set(order.items.map((i) => i.bookId)))
+
+    void (async () => {
+      const results = await Promise.all(
+        uniqueBookIds.map(async (bookId) => {
+          try {
+            const own = await getOwnReview(bookId)
+            return [bookId, own.review?.rating ?? null] as const
+          } catch {
+            return [bookId, null] as const
+          }
+        }),
+      )
+      if (!active) return
+      const nextMap: Record<number, number | null> = {}
+      for (const [bookId, rating] of results) {
+        nextMap[bookId] = rating
+      }
+      setReviewMap(nextMap)
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [canReviewOrder, order, reviewTick])
 
   useEffect(() => {
     if (!isWaitingVnpay || !order?.expiresAt) return
@@ -406,27 +443,56 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
                 </h2>
               </div>
               <div className="divide-y divide-[#F0F1F4]">
-                {order.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="px-6 py-4 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <a
-                        href={`#/books/${item.bookId}`}
-                        className="font-semibold text-sm sm:text-base text-[#1F2937] hover:text-[#B63A2E] transition-colors"
-                      >
-                        {item.bookTitleSnapshot}
-                      </a>
-                      <p className="text-xs text-[#6B7280] tabular-nums">
-                        {formatPriceVnd(item.unitPrice)} &times; {item.quantity}
-                      </p>
+                {order.items.map((item) => {
+                  const ratedStars = reviewMap[item.bookId] ?? null
+                  return (
+                    <div
+                      key={item.id}
+                      className="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0 space-y-1 flex-1">
+                        <a
+                          href={`#/books/${item.bookId}`}
+                          className="font-semibold text-sm sm:text-base text-[#1F2937] hover:text-[#B63A2E] transition-colors"
+                        >
+                          {item.bookTitleSnapshot}
+                        </a>
+                        <p className="text-xs text-[#6B7280] tabular-nums">
+                          {formatPriceVnd(item.unitPrice)} &times; {item.quantity}
+                        </p>
+                        {canReviewOrder && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {ratedStars !== null ? (
+                              <span className="text-xs font-semibold text-[#D97706]">
+                                {'★'.repeat(ratedStars)}
+                                {'☆'.repeat(5 - ratedStars)}{' '}
+                                <span className="text-[#15803D] font-medium">
+                                  (Đã đánh giá)
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[#6B7280]">
+                                Bạn chưa đánh giá sách này
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setReviewModalBookId(item.bookId)}
+                              className="px-2.5 py-1 rounded-lg border border-[#F65D4E]/45 bg-[#FFF0ED] text-[#B83A2E] hover:bg-[#F65D4E] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              {ratedStars !== null
+                                ? 'Sửa đánh giá'
+                                : '★ Đánh giá sách'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-sm sm:text-base font-bold text-[#1F2937] shrink-0 tabular-nums">
+                        {formatPriceVnd(item.lineTotal)}
+                      </span>
                     </div>
-                    <span className="text-sm sm:text-base font-bold text-[#1F2937] shrink-0 tabular-nums">
-                      {formatPriceVnd(item.lineTotal)}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </section>
 
@@ -566,6 +632,17 @@ export function OrderDetailPage({ orderId }: OrderDetailPageProps) {
           </aside>
         </div>
       </div>
+
+      {reviewModalBookId !== null && (
+        <OrderReviewModal
+          orderId={order.id}
+          orderCode={order.orderCode}
+          initialItems={order.items}
+          initialBookId={reviewModalBookId}
+          onClose={() => setReviewModalBookId(null)}
+          onReviewUpdated={() => setReviewTick((t) => t + 1)}
+        />
+      )}
     </main>
   )
 }

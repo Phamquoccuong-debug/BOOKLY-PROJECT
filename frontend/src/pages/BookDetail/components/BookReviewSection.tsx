@@ -1,30 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../../context/useAuth'
-import {
-  getReviews,
-  getOwnReview,
-  saveReview,
-  deleteReview,
-  type ReviewList,
-  type OwnReview,
-} from '../../../services/reviewService'
-export function BookReviewSection({
-  bookId,
-  onChanged,
-}: {
-  bookId: number
-  onChanged: () => void
-}) {
-  const { user, status } = useAuth(),
-    customer = status === 'authenticated' && user?.role === 'Customer'
-  const [list, setList] = useState<ReviewList | null>(null),
-    [page, setPage] = useState(1),
-    [own, setOwn] = useState<OwnReview | null>(null),
-    [rating, setRating] = useState(5),
-    [comment, setComment] = useState(''),
-    [message, setMessage] = useState(''),
-    [busy, setBusy] = useState(false),
-    [reload, setReload] = useState(0)
+import { getReviews, type ReviewList } from '../../../services/reviewService'
+
+export function BookReviewSection({ bookId }: { bookId: number }) {
+  const { user, status } = useAuth()
+  const isCustomer = status === 'authenticated' && user?.role === 'Customer'
+
+  const [list, setList] = useState<ReviewList | null>(null)
+  const [page, setPage] = useState(1)
+  const [message, setMessage] = useState('')
+
   useEffect(() => {
     let active = true
     void getReviews(bookId, page)
@@ -37,51 +22,8 @@ export function BookReviewSection({
     return () => {
       active = false
     }
-  }, [bookId, page, reload])
-  useEffect(() => {
-    let active = true
-    void (async () => {
-      await Promise.resolve()
-      if (!active) return
-      setOwn(null)
-      if (!customer) return
-      try {
-        const r = await getOwnReview(bookId)
-        if (active) {
-          setOwn(r)
-          setRating(r.review?.rating || 5)
-          setComment(r.review?.comment || '')
-        }
-      } catch (e) {
-        if (active) setMessage(String(e))
-      }
-    })()
-    return () => {
-      active = false
-    }
-  }, [customer, user?.userId, bookId, reload])
-  async function run(action: () => Promise<void>, success: string) {
-    setBusy(true)
-    setMessage('')
-    try {
-      await action()
-      setReload((r) => r + 1)
-      setPage(1)
-      onChanged()
-      setMessage(success)
-    } catch (e) {
-      setMessage(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void run(
-      () => saveReview(bookId, rating, comment),
-      'Đã lưu đánh giá của bạn.',
-    )
-  }
+  }, [bookId, page])
+
   return (
     <section id="detail-reviews">
       <h2>Đánh giá sách</h2>
@@ -130,63 +72,34 @@ export function BookReviewSection({
           )}
         </>
       ) : (
-        <div className="bk-panel">Chưa có đánh giá được ghi nhận.</div>
+        <div className="bk-panel">Chưa có đánh giá nào cho cuốn sách này.</div>
       )}
-      {customer ? (
-        own?.eligible ? (
-          <form className="bk-panel bk-form" onSubmit={submit}>
-            <h3>{own.review ? 'Sửa đánh giá của bạn' : 'Viết đánh giá'}</h3>
-            <label>
-              Số sao
-              <select
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-              >
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} sao
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Nhận xét
-              <textarea
-                maxLength={1000}
-                rows={4}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              />
-            </label>
-            <div className="bk-tabs">
-              <button className="bk-primary" disabled={busy}>
-                Lưu đánh giá
-              </button>
-              {own.review && (
-                <button
-                  className="bk-outline"
-                  disabled={busy}
-                  type="button"
-                  onClick={() =>
-                    void run(() => deleteReview(bookId), 'Đã xóa đánh giá.')
-                  }
-                >
-                  Xóa
-                </button>
-              )}
-            </div>
-          </form>
-        ) : own ? (
-          <p>Chỉ khách hàng đã nhận và thanh toán sách mới có thể đánh giá.</p>
-        ) : null
-      ) : (
-        <p>
-          <a href={'#/login?redirect=' + encodeURIComponent(location.hash)}>
-            Đăng nhập
-          </a>{' '}
-          để đánh giá sách đã mua.
-        </p>
-      )}
+
+      <p className="text-xs text-[#666666] mt-3">
+        {isCustomer ? (
+          <>
+            Đã mua cuốn sách này? Bạn có thể gửi hoặc chỉnh sửa đánh giá trong{' '}
+            <a
+              href="#/orders"
+              className="font-semibold text-[#B83A2E] underline underline-offset-2"
+            >
+              Lịch sử đơn hàng
+            </a>
+            .
+          </>
+        ) : (
+          <>
+            Đánh giá chỉ dành cho khách hàng đã hoàn tất đơn mua sách tại mục{' '}
+            <a
+              href={'#/login?redirect=' + encodeURIComponent('#/orders')}
+              className="font-semibold text-[#B83A2E] underline underline-offset-2"
+            >
+              Lịch sử đơn hàng
+            </a>
+            .
+          </>
+        )}
+      </p>
     </section>
   )
 }

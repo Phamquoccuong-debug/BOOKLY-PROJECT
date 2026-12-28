@@ -232,14 +232,7 @@ export function BookDetailPage({ bookId }: { bookId: string }) {
           </tbody>
         </table>
       </section>
-      <BookReviewSection
-        bookId={book.id}
-        onChanged={() =>
-          void getPublicBookById(book.id).then((r) => {
-            if (r.ok) setBook(r.data)
-          })
-        }
-      />
+      <BookReviewSection bookId={book.id} />
       <section>
         <div className="bk-section-title">
           <h2>Sách liên quan</h2>

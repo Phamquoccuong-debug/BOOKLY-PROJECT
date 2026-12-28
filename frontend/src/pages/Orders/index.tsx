@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OrderReviewModal } from '../../components/order/OrderReviewModal'
 import {
   getMyOrders,
   formatDateTimeVi,
@@ -8,6 +9,7 @@ import {
 } from '../../services/orderService'
 import { formatPriceVnd } from '../../services/bookService'
 import type { OrderSummaryDto, OrderStatus } from '../../types/order'
+
 const tabs: [OrderStatus | '', string][] = [
   ['', 'Tất cả'],
   ['PENDING_PAYMENT', 'Chờ thanh toán'],
@@ -17,13 +19,19 @@ const tabs: [OrderStatus | '', string][] = [
   ['COMPLETED', 'Đã giao'],
   ['CANCELLED', 'Đã hủy / hết hạn'],
 ]
+
 export function MyOrdersPage() {
-  const [tab, setTab] = useState<OrderStatus | ''>(''),
-    [page, setPage] = useState(1),
-    [last, setLast] = useState(0),
-    [orders, setOrders] = useState<OrderSummaryDto[]>([]),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState('')
+  const [tab, setTab] = useState<OrderStatus | ''>('')
+  const [page, setPage] = useState(1)
+  const [last, setLast] = useState(0)
+  const [orders, setOrders] = useState<OrderSummaryDto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reviewOrder, setReviewOrder] = useState<{
+    id: number
+    orderCode: string
+  } | null>(null)
+
   useEffect(() => {
     let active = true
     void (async () => {
@@ -47,10 +55,14 @@ export function MyOrdersPage() {
       active = false
     }
   }, [tab, page])
+
   return (
     <section className="bk-order-history">
       <h1>Lịch sử đơn hàng</h1>
-      <p>Theo dõi đơn hàng và trạng thái thanh toán của bạn.</p>
+      <p>
+        Theo dõi đơn hàng, trạng thái thanh toán và đánh giá sách sau khi nhận
+        hàng.
+      </p>
       <div className="bk-history-tabs">
         {tabs.map(([v, label]) => (
           <button
@@ -79,27 +91,47 @@ export function MyOrdersPage() {
                   <th>Trạng thái</th>
                   <th>Thanh toán</th>
                   <th>Tổng tiền</th>
-                  <th>Chi tiết</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id}>
-                    <td>
-                      <a href={'#/orders/' + o.id}>#{o.orderCode}</a>
-                      <small>{formatDateTimeVi(o.createdAt)}</small>
-                    </td>
-                    <td>{getOrderStatusLabel(o.orderStatus)}</td>
-                    <td>
-                      {getPaymentStatusLabel(o.paymentStatus)}
-                      <small>{getPaymentMethodLabel(o.paymentMethod)}</small>
-                    </td>
-                    <td>{formatPriceVnd(o.totalAmount)}</td>
-                    <td>
-                      <a href={'#/orders/' + o.id}>Xem chi tiết</a>
-                    </td>
-                  </tr>
-                ))}
+                {orders.map((o) => {
+                  const canReview =
+                    o.orderStatus === 'COMPLETED' && o.paymentStatus === 'PAID'
+                  return (
+                    <tr key={o.id}>
+                      <td>
+                        <a href={'#/orders/' + o.id}>#{o.orderCode}</a>
+                        <small>{formatDateTimeVi(o.createdAt)}</small>
+                      </td>
+                      <td>{getOrderStatusLabel(o.orderStatus)}</td>
+                      <td>
+                        {getPaymentStatusLabel(o.paymentStatus)}
+                        <small>{getPaymentMethodLabel(o.paymentMethod)}</small>
+                      </td>
+                      <td>{formatPriceVnd(o.totalAmount)}</td>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a href={'#/orders/' + o.id}>Xem chi tiết</a>
+                          {canReview && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReviewOrder({
+                                  id: o.id,
+                                  orderCode: o.orderCode,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-[#FFF0ED] border border-[#F65D4E]/45 text-[#B83A2E] hover:bg-[#F65D4E] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              ★ Đánh giá
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -127,6 +159,14 @@ export function MyOrdersPage() {
         <div className="bk-panel">
           Chưa có đơn hàng phù hợp. <a href="#/books">Khám phá sách</a>
         </div>
+      )}
+
+      {reviewOrder && (
+        <OrderReviewModal
+          orderId={reviewOrder.id}
+          orderCode={reviewOrder.orderCode}
+          onClose={() => setReviewOrder(null)}
+        />
       )}
     </section>
   )
