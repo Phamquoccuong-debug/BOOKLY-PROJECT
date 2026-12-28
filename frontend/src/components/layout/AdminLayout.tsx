@@ -127,15 +127,18 @@ export function AdminLayout({ activeRoute, children }: AdminLayoutProps) {
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF7F2] text-[#1E1E1E]">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white border-r border-[#E8E1D8] sticky top-0 h-screen">
-        <div className="px-5 py-5 border-b border-[#E8E1D8] flex items-center justify-between gap-2">
-          <a href="#/admin/dashboard" className="inline-flex items-center gap-2">
+        <div className="h-16 px-4 border-b border-[#E8E1D8] flex items-center justify-between gap-2">
+          <a
+            href="#/admin/dashboard"
+            className="inline-flex items-center min-w-0 shrink"
+          >
             <img
               src="/figma/7908822ae946fb87.svg"
               alt="BooKory"
-              className="h-8 w-auto object-contain"
+              className="h-6 w-auto max-w-[132px] object-contain"
             />
           </a>
-          <span className="px-2 py-0.5 rounded-md bg-[#FFF0ED] border border-[#F65D4E]/30 text-[11px] font-semibold text-[#B83A2E]">
+          <span className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md bg-[#FFF0ED] border border-[#F65D4E]/30 text-[11px] font-semibold leading-none text-[#B83A2E]">
             Quản trị
           </span>
         </div>
